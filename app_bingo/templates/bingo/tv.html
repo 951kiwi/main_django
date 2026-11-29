@@ -11,7 +11,7 @@
     <button id="pinball-start" class="action-button">START PINBALL</button>
     <strong id="pinball-result" class="pinball-result">READY</strong>
   </section>
-  <section id="half-panel" class="half-panel hidden"><div class="half-choice" data-range="1-35">1–35</div><div class="half-choice" data-range="36-75">36–75</div></section>
+  <section id="half-panel" class="half-panel hidden"><small>抽選対象範囲</small><strong id="half-range-label">1–35</strong><span>範囲は管理者ページで設定されています</span></section>
   <section id="cards" class="cards">
     {% for slot in "1234" %}
     <article class="playing-card" data-slot="{{ forloop.counter }}" tabindex="0" role="button" aria-label="カード{{ forloop.counter }}">
