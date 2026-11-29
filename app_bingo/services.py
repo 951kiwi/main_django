@@ -133,8 +133,8 @@ def state_payload(game, include_secrets=False):
     return {
         "mode": game.active_mode,
         "next_mode": game.next_mode if include_secrets else None,
-        "pinball_range": game.pinball_range if include_secrets else None,
-        "half_range": game.half_range if include_secrets else None,
+        "pinball_range": game.pinball_range,
+        "half_range": game.half_range,
         "reloads_remaining": game.reloads_remaining if include_secrets else None,
         "round_number": game.round_number,
         "is_started": game.is_started,
