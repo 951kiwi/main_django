@@ -13,8 +13,10 @@ HALF_RANGES = {"1-35": (1, 35), "36-75": (36, 75)}
 
 def get_game():
     game, _ = BingoGame.objects.get_or_create(pk=1)
-    if not BingoNumber.objects.exists():
-        BingoNumber.objects.bulk_create([BingoNumber(number=n) for n in range(1, 76)])
+    existing = set(BingoNumber.objects.values_list("number", flat=True))
+    missing = [BingoNumber(number=n) for n in range(1, 76) if n not in existing]
+    if missing:
+        BingoNumber.objects.bulk_create(missing)
     return game
 
 
@@ -117,6 +119,8 @@ def state_payload(game, include_secrets=False):
         if include_secrets:
             item["number"] = card.number
             item["candidates"] = card.candidates
+        elif game.active_mode == "peek" and not card.is_revealed:
+            item["peek"] = str(card.number)
         cards.append(item)
     numbers = list(BingoNumber.objects.order_by("number").values("number", "enabled"))
     return {
