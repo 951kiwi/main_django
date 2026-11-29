@@ -105,7 +105,6 @@ def reset_game():
     game.round_number = 0
     game.is_started = False
     game.save()
-    _make_cards(game, "default")
     return game
 
 
