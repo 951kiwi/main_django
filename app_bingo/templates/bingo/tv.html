@@ -1,5 +1,4 @@
 {% extends "bingo/base.html" %}
-{% load static %}
 {% block title %}BINGO GAME{% endblock %}
 {% block body_class %}tv-body{% endblock %}
 {% block content %}
@@ -28,4 +27,4 @@
   <div id="toast" class="toast" aria-live="polite"></div>
 </main>
 {% endblock %}
-{% block scripts %}<script src="{% static 'bingo/js/tv.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/bingo/js/tv.js" defer></script>{% endblock %}
