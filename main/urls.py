@@ -34,6 +34,7 @@ urlpatterns = [
     path('smarthome/',include('app_smarthome.urls')),
     path('wifi-profiles/', include('app_wifi.urls')),
     path('quoridor/',include('app_Quoridor.urls')),
+    path('bingo/', include('app_bingo.urls')),
     # robots.txt
     path('robots.txt', TemplateView.as_view(template_name="robots.txt", content_type='text/plain'), name="robots.txt"),
     
