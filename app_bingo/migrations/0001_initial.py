@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
                 ("pinball_range", models.CharField(default="1-15", max_length=8, verbose_name="ピンボール範囲")),
                 ("half_range", models.CharField(default="1-35", max_length=8, verbose_name="ハーフ範囲")),
                 ("reloads_remaining", models.PositiveSmallIntegerField(default=0, verbose_name="残りリロード")),
-                ("round_number", models.PositiveIntegerField(default=1, verbose_name="ラウンド")),
+                ("round_number", models.PositiveIntegerField(default=0, verbose_name="ラウンド")),
                 ("is_started", models.BooleanField(default=False, verbose_name="ゲーム開始")),
                 ("updated_at", models.DateTimeField(auto_now=True)),
             ],
