@@ -6,7 +6,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
-from django.db import transaction
+from django.db import transaction, IntegrityError
 from .models import BingoGame, BingoNumber
 from .services import get_game, state_payload, start_next_round, reroll_cards, reveal_card, reset_game
 
@@ -26,11 +26,13 @@ def tv_page(request):
 
 
 @staff_member_required
+@never_cache
 @require_GET
 def admin_state(request):
     return JsonResponse(state_payload(get_game(), include_secrets=True))
 
 
+@never_cache
 @require_GET
 def tv_state(request):
     return JsonResponse(state_payload(get_game(), include_secrets=False))
@@ -134,7 +136,7 @@ def tv_reveal(request, slot):
         return JsonResponse({"error": "カード番号が正しくありません。"}, status=400)
     try:
         game, card = reveal_card(slot)
-    except (ValidationError, BingoGame.DoesNotExist, Exception) as exc:
+    except (ValidationError, BingoGame.DoesNotExist, IntegrityError, Exception) as exc:
         message = "; ".join(exc.messages) if isinstance(exc, ValidationError) else "カードを開けませんでした。"
         return JsonResponse({"error": message}, status=400)
     return JsonResponse({"ok": True, "slot": card.slot, "number": card.number})
