@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     'app_smarthome',
     'app_wifi',
     'app_Quoridor',
+    'app_bingo',
     'channels',
     'sslserver',
 ]
