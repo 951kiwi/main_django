@@ -30,7 +30,7 @@ class BingoGame(models.Model):
     pinball_range = models.CharField(max_length=8, default="1-15", verbose_name="ピンボール範囲")
     half_range = models.CharField(max_length=8, default="1-35", verbose_name="ハーフ範囲")
     reloads_remaining = models.PositiveSmallIntegerField(default=0, verbose_name="残りリロード")
-    round_number = models.PositiveIntegerField(default=1, verbose_name="ラウンド")
+    round_number = models.PositiveIntegerField(default=0, verbose_name="ラウンド")
     is_started = models.BooleanField(default=False, verbose_name="ゲーム開始")
     updated_at = models.DateTimeField(auto_now=True)
 
