@@ -3,7 +3,7 @@
 {% block title %}BINGO 管理者{% endblock %}
 {% block body_class %}admin-body{% endblock %}
 {% block content %}
-<main class="admin-shell">
+<main class="admin-shell"><div hidden>{% csrf_token %}</div>
 <header class="admin-header"><div><div class="eyebrow">CONTROL ROOM</div><h1>BINGO 管理パネル</h1></div><a class="action-button secondary" href="{% url 'app_bingo:tv' %}" target="_blank">テレビ画面を開く ↗</a></header>
 <div class="stats-grid"><div class="stat"><small>抽選済み</small><strong id="stat-drawn">0</strong></div><div class="stat"><small>抽選可能</small><strong id="stat-remaining">75</strong></div><div class="stat"><small>現在のラウンド</small><strong id="stat-round">1</strong></div><div class="stat"><small>残りリロード</small><strong id="stat-reloads">∞</strong></div></div>
 <div class="admin-grid">
