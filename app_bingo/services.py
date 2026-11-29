@@ -1,0 +1,139 @@
+import random
+from django.db import transaction
+from django.core.exceptions import ValidationError
+from .models import BingoGame, BingoNumber, BingoCard, BingoDraw
+
+SPECIAL_MODES = {"pinball", "half", "peek", "third"}
+PINBALL_RANGES = {
+    "1-15": (1, 15), "16-30": (16, 30), "31-45": (31, 45),
+    "46-60": (46, 60), "61-75": (61, 75),
+}
+HALF_RANGES = {"1-35": (1, 35), "36-75": (36, 75)}
+
+
+def get_game():
+    game, _ = BingoGame.objects.get_or_create(pk=1)
+    if not BingoNumber.objects.exists():
+        BingoNumber.objects.bulk_create([BingoNumber(number=n) for n in range(1, 76)])
+    return game
+
+
+def _eligible_numbers(game, low=1, high=75):
+    drawn = BingoDraw.objects.filter(game=game).values_list("number__number", flat=True)
+    return list(BingoNumber.objects.filter(
+        enabled=True, number__gte=low, number__lte=high
+    ).exclude(number__in=drawn).values_list("number", flat=True))
+
+
+def _make_cards(game, mode):
+    BingoCard.objects.filter(game=game).delete()
+    low, high = 1, 75
+    if mode == "pinball":
+        low, high = PINBALL_RANGES.get(game.pinball_range, (1, 15))
+    elif mode == "half":
+        low, high = HALF_RANGES.get(game.half_range, (1, 35))
+
+    eligible = _eligible_numbers(game, low, high)
+    if mode == "third":
+        if len(eligible) < 12:
+            raise ValidationError("3分の1ゲームには候補番号が12個以上必要です。")
+        picks = random.sample(eligible, 12)
+        for slot in range(4):
+            options = picks[slot * 3:(slot + 1) * 3]
+            chosen = random.choice(options)
+            BingoCard.objects.create(game=game, slot=slot + 1, number=chosen, candidates=options)
+        return
+
+    if len(eligible) < 4:
+        raise ValidationError(f"選択範囲に未抽選番号が4個ありません（残り{len(eligible)}個）。")
+    for slot, number in enumerate(random.sample(eligible, 4), start=1):
+        BingoCard.objects.create(game=game, slot=slot, number=number)
+
+
+@transaction.atomic
+def start_next_round():
+    game = get_game()
+    game = BingoGame.objects.select_for_update().get(pk=game.pk)
+    mode = game.next_mode
+    game.active_mode = mode
+    game.reloads_remaining = 0 if mode == "default" else 5
+    game.round_number += 1
+    game.is_started = True
+    game.save()
+    _make_cards(game, mode)
+    return game
+
+
+@transaction.atomic
+def reroll_cards():
+    game = BingoGame.objects.select_for_update().get(pk=1)
+    if game.active_mode != "default":
+        if game.reloads_remaining <= 0:
+            raise ValidationError("このモードのリロード回数を使い切りました。")
+        game.reloads_remaining -= 1
+        game.save(update_fields=["reloads_remaining", "updated_at"])
+    _make_cards(game, game.active_mode)
+    return game
+
+
+@transaction.atomic
+def reveal_card(slot):
+    game = BingoGame.objects.select_for_update().get(pk=1)
+    card = BingoCard.objects.select_for_update().get(game=game, slot=slot)
+    if card.is_revealed:
+        raise ValidationError("このカードはすでに開かれています。")
+    number_obj = BingoNumber.objects.get(number=card.number)
+    if BingoDraw.objects.filter(game=game, number=number_obj).exists():
+        raise ValidationError("この番号はすでに抽選済みです。")
+    BingoDraw.objects.create(game=game, number=number_obj, card_slot=slot, mode=game.active_mode)
+    card.is_revealed = True
+    card.save(update_fields=["is_revealed"])
+    return game, card
+
+
+@transaction.atomic
+def reset_game():
+    game = get_game()
+    game = BingoGame.objects.select_for_update().get(pk=game.pk)
+    BingoDraw.objects.filter(game=game).delete()
+    BingoCard.objects.filter(game=game).delete()
+    game.active_mode = "default"
+    game.next_mode = "default"
+    game.reloads_remaining = 0
+    game.round_number = 1
+    game.is_started = False
+    game.save()
+    _make_cards(game, "default")
+    return game
+
+
+def state_payload(game, include_secrets=False):
+    draws = list(game.draws.select_related("number").all())
+    cards = []
+    for card in game.cards.all():
+        item = {"slot": card.slot, "revealed": card.is_revealed}
+        if card.is_revealed:
+            item["number"] = card.number
+        if include_secrets:
+            item["number"] = card.number
+            item["candidates"] = card.candidates
+        cards.append(item)
+    numbers = list(BingoNumber.objects.order_by("number").values("number", "enabled"))
+    return {
+        "mode": game.active_mode,
+        "next_mode": game.next_mode if include_secrets else None,
+        "pinball_range": game.pinball_range if include_secrets else None,
+        "half_range": game.half_range if include_secrets else None,
+        "reloads_remaining": game.reloads_remaining if include_secrets else None,
+        "round_number": game.round_number,
+        "is_started": game.is_started,
+        "cards": cards,
+        "draws": [{"number": d.number.number, "slot": d.card_slot, "mode": d.mode,
+                   "created_at": d.created_at.isoformat()} for d in draws],
+        "numbers": numbers if include_secrets else [
+            {"number": n["number"], "enabled": n["enabled"],
+             "drawn": any(d.number.number == n["number"] for d in draws)}
+            for n in numbers
+        ],
+        "drawn_numbers": [d.number.number for d in draws],
+    }
