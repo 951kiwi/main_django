@@ -3,7 +3,7 @@
 {% block title %}BINGO GAME{% endblock %}
 {% block body_class %}tv-body{% endblock %}
 {% block content %}
-<main class="tv-shell">
+<main class="tv-shell"><div hidden>{% csrf_token %}</div>
   <header class="tv-header"><div class="brand">BINGO <span>GAME</span></div><div id="mode-label" class="mode-pill">READY</div></header>
   <section id="pinball-panel" class="pinball-panel hidden">
     <div><small>PINBALL RANGE</small><strong id="pinball-range">1 - 15</strong></div>
@@ -16,7 +16,7 @@
     {% for slot in "1234" %}
     <article class="playing-card" data-slot="{{ forloop.counter }}" tabindex="0" role="button" aria-label="カード{{ forloop.counter }}">
       <div class="card-inner">
-        <div class="card-back"><span class="card-index">{{ forloop.counter }}</span><span class="card-pattern">✦</span><small>PRESS {{ forloop.counter }}</small></div>
+        <div class="card-back"><span class="card-index">{{ forloop.counter }}</span><strong class="peek-number"></strong><span class="card-pattern">✦</span><small>PRESS {{ forloop.counter }}</small></div>
         <div class="card-front"><span class="suit">♠</span><strong class="card-number">?</strong><small>BINGO</small></div>
       </div>
     </article>
