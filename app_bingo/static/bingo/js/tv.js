@@ -1,0 +1,19 @@
+(() => {
+ const $=s=>document.querySelector(s), board=$("#number-board");
+ let state=null,busy=false,pinballBusy=false;
+ const csrf=()=>document.cookie.split("; ").find(x=>x.startsWith("csrftoken="))?.split("=")[1]||"";
+ const toast=m=>{const e=$("#toast");e.textContent=m;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2200)};
+ async function api(url,opt={}){const r=await fetch(url,{...opt,headers:{"Content-Type":"application/json","X-CSRFToken":csrf(),...(opt.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.error||"通信エラー");return d}
+ function render(d){state=d;$("#mode-label").textContent=({default:"DEFAULT",pinball:"MODE 1 · PINBALL",half:"MODE 2 · HALF & HALF",peek:"MODE 3 · PEEK CARD",third:"MODE 4 · 1/3 GAME"})[d.mode]||d.mode;$("#pinball-panel").classList.toggle("hidden",d.mode!=="pinball");$("#half-panel").classList.toggle("hidden",d.mode!=="half");$("#pinball-range").textContent=(d.pinball_range||"1-15").replace("-"," – ");
+ document.querySelectorAll(".playing-card").forEach(el=>{const slot=+el.dataset.slot,c=d.cards.find(x=>x.slot===slot);el.classList.toggle("revealed",!!c?.revealed);el.querySelector(".card-number").textContent=c?.revealed?c.number:(d.mode==="peek"?(c?.peek||""):"?");el.querySelector(".card-back small").textContent=c?.revealed?"OPEN":"PRESS "+slot;el.querySelector(".card-number").classList.toggle("peek-digit",d.mode==="peek"&&!c?.revealed)});
+ const drawn=new Set(d.drawn_numbers||[]);board.innerHTML="";for(let n=1;n<=75;n++){const e=document.createElement("div");e.className="number-cell"+(drawn.has(n)?" drawn":"");e.textContent=n;board.appendChild(e)}
+ $("#last-number").textContent=d.drawn_numbers?.at(-1)??"--";$("#draw-count").textContent=drawn.size+" / 75";$("#remaining").textContent=(75-drawn.size)+" NUMBERS LEFT"}
+ async function refresh(){try{render(await api("/bingo/api/tv/state/"))}catch(e){console.error(e)}}
+ async function reveal(slot){if(busy||!state)return;const c=state.cards.find(x=>x.slot===slot);if(!c||c.revealed){toast("このカードは開けられません");return}busy=true;try{await api("/bingo/api/tv/reveal/"+slot+"/",{method:"POST",body:"{}"});await refresh();toast("BINGO！ "+(state.cards.find(x=>x.slot===slot)?.number||""))}catch(e){toast(e.message);await refresh()}finally{busy=false}}
+ document.querySelectorAll(".playing-card").forEach(e=>e.addEventListener("click",()=>reveal(+e.dataset.slot)));
+ document.addEventListener("keydown",e=>{if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;const k=e.code.startsWith("Numpad")?e.code.slice(6):e.key;if(["1","2","3","4"].includes(k)){e.preventDefault();reveal(+k)}});
+ function pinball(){if(pinballBusy||!state)return;pinballBusy=true;const c=$("#pinball-canvas"),xctx=c.getContext("2d"),w=c.width,h=c.height;let x=w/2,y=15,vx=(Math.random()-.5)*5,vy=2,t=0;const pegs=Array.from({length:7},(_,i)=>({x:100+i*115,y:75+(i%2)*35}));function frame(){xctx.clearRect(0,0,w,h);xctx.fillStyle="#13243a";xctx.fillRect(0,0,w,h);xctx.fillStyle="#e4b94f";pegs.forEach(p=>{xctx.beginPath();xctx.arc(p.x,p.y,8,0,Math.PI*2);xctx.fill()});xctx.fillStyle="#f5c95e";xctx.beginPath();xctx.arc(x,y,13,0,Math.PI*2);xctx.fill();x+=vx;y+=vy;vy+=.14;vx+=Math.sin(t*.2)*.07;if(x<20||x>w-20)vx*=-.8;if(y>h-48){const slot=Math.max(0,Math.min(3,Math.floor((x-80)/185)));$("#pinball-result").textContent="CARD "+(slot+1)+" に入りました";pinballBusy=false;setTimeout(()=>reveal(slot+1),650);return}t++;requestAnimationFrame(frame)}frame()}
+ $("#pinball-start").addEventListener("click",pinball);
+ document.querySelectorAll(".half-choice").forEach(e=>e.addEventListener("click",()=>{document.querySelectorAll(".half-choice").forEach(x=>x.classList.remove("selected"));e.classList.add("selected");toast(e.textContent+" を選択")}));
+ refresh();setInterval(refresh,1800);
+})();
