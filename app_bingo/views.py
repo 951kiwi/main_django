@@ -7,7 +7,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.db import transaction, IntegrityError
-from .models import BingoGame, BingoNumber
+from .models import BingoGame, BingoNumber, BingoCard
 from .services import get_game, state_payload, start_next_round, reroll_cards, reveal_card, reset_game
 
 
@@ -136,7 +136,7 @@ def tv_reveal(request, slot):
         return JsonResponse({"error": "カード番号が正しくありません。"}, status=400)
     try:
         game, card = reveal_card(slot)
-    except (ValidationError, BingoGame.DoesNotExist, IntegrityError, Exception) as exc:
+    except (ValidationError, BingoGame.DoesNotExist, BingoCard.DoesNotExist, IntegrityError) as exc:
         message = "; ".join(exc.messages) if isinstance(exc, ValidationError) else "カードを開けませんでした。"
         return JsonResponse({"error": message}, status=400)
     return JsonResponse({"ok": True, "slot": card.slot, "number": card.number})
