@@ -59,7 +59,7 @@ def start_next_round():
     mode = game.next_mode
     game.active_mode = mode
     game.reloads_remaining = 0 if mode == "default" else 5
-    game.round_number += 1
+    game.round_number = game.round_number + 1 if game.is_started else 1
     game.is_started = True
     game.save()
     _make_cards(game, mode)
@@ -102,7 +102,7 @@ def reset_game():
     game.active_mode = "default"
     game.next_mode = "default"
     game.reloads_remaining = 0
-    game.round_number = 1
+    game.round_number = 0
     game.is_started = False
     game.save()
     _make_cards(game, "default")
@@ -120,7 +120,14 @@ def state_payload(game, include_secrets=False):
             item["number"] = card.number
             item["candidates"] = card.candidates
         elif game.active_mode == "peek" and not card.is_revealed:
-            item["peek"] = str(card.number)
+            digit_segments = {
+                "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc",
+                "5": "afgcd", "6": "afgecd", "7": "abc", "8": "abcdefg", "9": "abfgcd",
+            }
+            item["peek"] = [
+                "".join(seg for seg in "abfg" if seg in digit_segments[digit])
+                for digit in str(card.number)
+            ]
         cards.append(item)
     numbers = list(BingoNumber.objects.order_by("number").values("number", "enabled"))
     return {
