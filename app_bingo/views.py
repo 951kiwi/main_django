@@ -105,6 +105,8 @@ def toggle_number(request):
         return JsonResponse({"error": "番号が見つかりません。"}, status=404)
     if obj.enabled and obj.draws.exists():
         return JsonResponse({"error": "抽選済み番号は無効化できません。履歴をリセットしてください。"}, status=400)
+    if obj.enabled and BingoCard.objects.filter(game=get_game(), number=number, is_revealed=False).exists():
+        return JsonResponse({"error": "現在カードに割り当て中です。先にカードを再配置してください。"}, status=400)
     obj.enabled = not obj.enabled
     obj.save(update_fields=["enabled"])
     return JsonResponse({"ok": True})
@@ -163,6 +165,8 @@ def set_number_state(request):
     obj, _ = BingoNumber.objects.get_or_create(number=number)
     if not enabled and obj.draws.exists():
         return JsonResponse({"error": "抽選済み番号は無効化できません。"}, status=400)
+    if not enabled and BingoCard.objects.filter(game=get_game(), number=number, is_revealed=False).exists():
+        return JsonResponse({"error": "現在カードに割り当て中です。先にカードを再配置してください。"}, status=400)
     obj.enabled = enabled
     obj.save(update_fields=["enabled"])
     return JsonResponse({"ok": True})
