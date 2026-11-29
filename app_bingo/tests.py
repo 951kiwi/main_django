@@ -44,5 +44,6 @@ class BingoServiceTests(TestCase):
 
     def test_tv_payload_does_not_include_hidden_card_numbers(self):
         start_next_round()
+        self.game.refresh_from_db()
         payload = state_payload(self.game, include_secrets=False)
         self.assertTrue(all("number" not in card for card in payload["cards"]))
