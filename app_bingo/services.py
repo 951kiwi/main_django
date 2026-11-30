@@ -84,6 +84,8 @@ def reveal_card(slot):
     card = BingoCard.objects.select_for_update().get(game=game, slot=slot)
     if card.is_revealed:
         raise ValidationError("このカードはすでに開かれています。")
+    if BingoCard.objects.filter(game=game, is_revealed=True).exists():
+        raise ValidationError("同時に開けられるカードは1枚だけです。テンキー5で次のカードを準備してください。")
     number_obj = BingoNumber.objects.get(number=card.number)
     if BingoDraw.objects.filter(game=game, number=number_obj).exists():
         raise ValidationError("この番号はすでに抽選済みです。")
