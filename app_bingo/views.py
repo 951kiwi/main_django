@@ -122,6 +122,19 @@ def start_round(request):
     return JsonResponse({"ok": True})
 
 
+@require_POST
+def tv_reroll(request):
+    """テレビ画面用。1枚開いた後だけ次のカード配置を許可する。"""
+    game = get_game()
+    if not BingoCard.objects.filter(game=game, is_revealed=True).exists():
+        return JsonResponse({"error": "先にカードを1枚開いてください。"}, status=400)
+    try:
+        reroll_cards()
+    except ValidationError as exc:
+        return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
+    return JsonResponse({"ok": True})
+
+
 @staff_member_required
 @require_POST
 def reroll(request):
