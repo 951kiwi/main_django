@@ -7,3 +7,11 @@
 
 .playing-card.revealed{animation:card-reveal-flight .72s cubic-bezier(.2,.8,.2,1)}@keyframes card-reveal-flight{0%{transform:translateY(0) scale(1)}28%{transform:translateY(-34px) scale(1.035)}58%{transform:translateY(8px) scale(.99)}78%{transform:translateY(-5px)}100%{transform:translateY(0) scale(1)}}
 .seg.dp{right:-2%;bottom:3%;width:9%;height:8%;border-radius:50%}.card-number{display:inline-flex;align-items:center;gap:.04em;white-space:nowrap}.card-number .seg-digit{font-size:1em}
+/* TV操作・ピンボール番号の視認性 */
+.playing-card.locked{opacity:.42;filter:saturate(.45);cursor:not-allowed}
+.card-number .seg{background:#9aa8b8;opacity:.22}
+.card-number .seg.on{background:#102b49;opacity:1;box-shadow:0 0 0 1px #102b49}
+.card-number .seg-digit{width:.62em;height:1em}
+.pinball-slots{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:7px;margin:12px 0 4px}
+.pinball-slot{display:grid;place-items:center;min-height:48px;border:2px solid #6783a5;border-radius:8px;background:linear-gradient(180deg,#263e5d,#14263d);color:#fff;font-size:clamp(17px,2vw,27px);font-weight:950;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000;box-shadow:inset 0 1px 0 #ffffff22,0 3px 0 #091321}
+@media(max-width:700px){.pinball-slots{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.pinball-slot{min-height:42px}}
