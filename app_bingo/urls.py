@@ -14,6 +14,7 @@ urlpatterns = [
     path("api/admin/number/toggle/", views.toggle_number, name="toggle_number"),
     path("api/admin/round/start/", views.start_round, name="start_round"),
     path("api/admin/reroll/", views.reroll, name="reroll"),
+    path("api/tv/reroll/", views.tv_reroll, name="tv_reroll"),
     path("api/admin/reset/", views.reset, name="reset"),
     path("api/admin/number/state/", views.set_number_state, name="set_number_state"),
     path("api/tv/reveal/<int:slot>/", views.tv_reveal, name="tv_reveal"),
