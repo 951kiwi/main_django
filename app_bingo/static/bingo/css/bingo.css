@@ -22,3 +22,7 @@
 .candidate-numbers{display:block;min-height:1.5em;margin:8px 4px 2px;color:#ffe28a;font-size:clamp(10px,1.45vw,17px);font-weight:900;letter-spacing:.04em;text-align:center;text-shadow:0 1px 3px #000}
 .candidate-numbers:empty{display:none}
 .card-back .candidate-numbers:not(:empty)~.card-pattern{font-size:clamp(22px,3vw,38px);margin-top:3px}
+
+/* Candidate hints for MODE 3 / MODE 4 */
+.candidate-numbers{max-width:100%;line-height:1.55;overflow-wrap:anywhere}
+.tv-next-row .action-button{cursor:pointer}
