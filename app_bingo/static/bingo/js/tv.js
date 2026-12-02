@@ -6,7 +6,7 @@
  const renderFullNumber=value=>String(value).split("").map(d=>digitMarkup(digitSegments[d]||"")).join("");
  const csrf=()=>document.cookie.split("; ").find(x=>x.startsWith("csrftoken="))?.split("=")[1]||"";
  const toast=m=>{const e=$("#toast");e.textContent=m;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2200)};
- async function api(url,opt={}){const r=await fetch(url,{...opt,headers:{"Content-Type":"application/json","X-CSRFToken":csrf(),...(opt.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.error||"通信エラー");return d}
+ async function api(url,opt={}){const token=csrf()||document.querySelector("[name=csrfmiddlewaretoken]")?.value||"";const r=await fetch(url,{...opt,headers:{"Content-Type":"application/json","X-CSRFToken":token,...(opt.headers||{})}});const raw=await r.text();let d={};try{d=raw?JSON.parse(raw):{}}catch(_){d={error:raw.slice(0,160)}}if(!r.ok)throw Error(d.error||("通信エラー（HTTP "+r.status+"）"));return d}
  function render(d){
   state=d;
   $("#mode-label").textContent=({default:"DEFAULT",pinball:"MODE 1 · PINBALL",half:"MODE 2 · HALF & HALF",peek:"MODE 3 · PEEK CARD",third:"MODE 4 · 1/3 GAME"})[d.mode]||d.mode;
@@ -24,6 +24,8 @@
    peekEl.innerHTML=(d.mode==="peek"&&!card?.revealed&&Array.isArray(card?.peek))?card.peek.map(digitMarkup).join(""):"";
    el.querySelector(".card-back small").textContent=card?.revealed?"OPEN":(revealed?"WAIT":"PRESS "+slot);
    peekEl.classList.toggle("peek-digit",d.mode==="peek"&&!card?.revealed);
+   const candidates=el.querySelector(".candidate-numbers");
+   if(candidates)candidates.textContent=(d.mode==="third"&&!card?.revealed&&Array.isArray(card?.candidates))?"候補 "+card.candidates.join(" · "):"";
   });
   const drawn=new Set(d.drawn_numbers||[]);board.innerHTML="";
   for(let n=1;n<=75;n++){const e=document.createElement("div");e.className="number-cell"+(drawn.has(n)?" drawn":"");e.textContent=n;board.appendChild(e)}
@@ -57,12 +59,12 @@
   catch(e){toast(e.message);await refresh()}finally{busy=false}
  }
  document.querySelectorAll(".playing-card").forEach(e=>e.addEventListener("click",()=>reveal(+e.dataset.slot)));
- document.addEventListener("keydown",e=>{
+ window.addEventListener("keydown",e=>{
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
   const k=e.code.startsWith("Numpad")?e.code.slice(6):e.key;
   if(["1","2","3","4"].includes(k)){e.preventDefault();reveal(+k)}
-  else if(k==="5"){e.preventDefault();nextCards()}
- });
+  else if(e.code==="Numpad5"||k==="5"||e.keyCode===101){e.preventDefault();nextCards()}
+ },true);
  function pinball(){
   if(pinballBusy||!state)return;
   if((state.cards||[]).some(c=>c.revealed)){toast("テンキー5で次のカードに進んでください");return}
@@ -89,5 +91,6 @@
   frame();
  }
  $("#pinball-start").addEventListener("click",pinball);
+ $("#next-cards")?.addEventListener("click",nextCards);
  refresh();setInterval(refresh,1800);
 })();
