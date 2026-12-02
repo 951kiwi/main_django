@@ -16,13 +16,14 @@
     {% for slot in "1234" %}
     <article class="playing-card" data-slot="{{ forloop.counter }}" tabindex="0" role="button" aria-label="カード{{ forloop.counter }}">
       <div class="card-inner">
-        <div class="card-back"><span class="card-index">{{ forloop.counter }}</span><strong class="peek-number"></strong><span class="card-pattern">✦</span><small>PRESS {{ forloop.counter }}</small></div>
+        <div class="card-back"><span class="card-index">{{ forloop.counter }}</span><strong class="peek-number"></strong><span class="candidate-numbers"></span><span class="card-pattern">✦</span><small>PRESS {{ forloop.counter }}</small></div>
         <div class="card-front"><span class="suit">♠</span><strong class="card-number">?</strong><small>BINGO</small></div>
       </div>
     </article>
     {% endfor %}
   </section>
   <div class="keyboard-hint">テンキー <b>1</b> <b>2</b> <b>3</b> <b>4</b> でカードを開く ／ 1枚開いたら <b>5</b> で次へ</div>
+  <div class="tv-next-row"><button id="next-cards" class="action-button secondary" type="button">次のカードへ（テンキー5）</button></div>
   <section class="last-draw"><small>LAST NUMBER</small><strong id="last-number">--</strong><span id="draw-count">0 / 75</span></section>
   <section class="history-section"><div class="section-title">BINGO HISTORY <span id="remaining">75 NUMBERS LEFT</span></div><div id="number-board" class="number-board"></div></section>
   <div id="toast" class="toast" aria-live="polite"></div>
