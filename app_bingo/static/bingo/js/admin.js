@@ -3,12 +3,17 @@
  function message(s){const e=$("#admin-message");e.textContent=s;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2600)}
  async function api(url,body=null){const r=await fetch(url,{method:body===null?"GET":"POST",headers:{"Content-Type":"application/json","X-CSRFToken":csrf()},body:body===null?undefined:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||"エラー");return d}
  async function action(url,body,msg){try{await api(url,body);await refresh();message(msg)}catch(e){message(e.message)}}
- function render(s){state=s;const drawn=new Set(s.drawn_numbers||[]);$("#stat-drawn").textContent=drawn.size;$("#stat-remaining").textContent=75-drawn.size;$("#stat-round").textContent=s.round_number;$("#stat-reloads").textContent=s.mode==="default"?"∞":s.reloads_remaining;$("#next-mode").value=s.next_mode||"default";$("#pinball-range").value=s.pinball_range||"1-15";$("#half-range").value=s.half_range||"1-35";
+ function render(s){state=s;const drawn=new Set(s.drawn_numbers||[]);$("#stat-drawn").textContent=drawn.size;$("#stat-remaining").textContent=75-drawn.size;$("#stat-round").textContent=s.round_number;$("#stat-reloads").textContent=s.mode==="default"?"∞":s.reloads_remaining;if(document.activeElement!==$("#next-mode"))$("#next-mode").value=s.next_mode||"default";if(document.activeElement!==$("#pinball-range"))$("#pinball-range").value=s.pinball_range||"1-15";if(document.activeElement!==$("#half-range"))$("#half-range").value=s.half_range||"1-35";
  $("#admin-cards").innerHTML=s.cards.map(c=>'<div class="admin-card"><small>CARD '+c.slot+'</small><strong>'+c.number+'</strong>'+(c.candidates?.length?'<small>'+c.candidates.join(" / ")+'</small>':"")+'</div>').join("");
  $("#admin-history").innerHTML=s.draws.length?s.draws.map(d=>'<span class="history-chip">'+d.number+'</span>').join(""):"まだ抽選されていません。";
  $("#admin-number-board").innerHTML=s.numbers.map(n=>{const isDrawn=drawn.has(n.number);return '<button class="admin-number '+(isDrawn?"drawn ":"")+(!n.enabled?"off":"")+'" data-number="'+n.number+'" '+(isDrawn?"disabled":"")+'>'+n.number+'</button>'}).join("")}
  async function refresh(){try{render(await api("/bingo/api/admin/state/"))}catch(e){console.error(e)}}
- $("#save-settings").onclick=async()=>{try{await api("/bingo/api/admin/mode/",{mode:$("#next-mode").value});await api("/bingo/api/admin/ranges/",{pinball_range:$("#pinball-range").value,half_range:$("#half-range").value});await refresh();message("設定を保存しました。")}catch(e){message(e.message)}};
+ async function saveMode(){try{await api("/bingo/api/admin/mode/",{mode:$("#next-mode").value});message("次のゲームモードを保存しました。")}catch(e){message(e.message);await refresh()}}
+ async function saveRanges(){try{await api("/bingo/api/admin/ranges/",{pinball_range:$("#pinball-range").value,half_range:$("#half-range").value});message("範囲設定を保存しました。")}catch(e){message(e.message);await refresh()}}
+ $("#next-mode").addEventListener("change",saveMode);
+ $("#pinball-range").addEventListener("change",saveRanges);
+ $("#half-range").addEventListener("change",saveRanges);
+ $("#save-settings").onclick=async()=>{try{await api("/bingo/api/admin/mode/",{mode:$("#next-mode").value});await api("/bingo/api/admin/ranges/",{pinball_range:$("#pinball-range").value,half_range:$("#half-range").value});message("設定を保存しました。");await refresh()}catch(e){message(e.message)}};
  $("#start-round").onclick=()=>action("/bingo/api/admin/round/start/",{},"新しいラウンドを開始しました。");
  $("#reroll").onclick=()=>action("/bingo/api/admin/reroll/",{},"カードを再配置しました。");
  $("#reset").onclick=()=>{if(confirm("抽選履歴を含めてゲームをリセットしますか？"))action("/bingo/api/admin/reset/",{},"ゲームをリセットしました。")};
