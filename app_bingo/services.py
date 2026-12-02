@@ -120,6 +120,8 @@ def state_payload(game, include_secrets=False):
         if include_secrets:
             item["number"] = card.number
             item["candidates"] = card.candidates
+        elif game.active_mode == "third" and not card.is_revealed:
+            item["candidates"] = card.candidates
         elif game.active_mode == "peek" and not card.is_revealed:
             digit_segments = {
                 "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc",
