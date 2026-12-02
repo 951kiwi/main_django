@@ -131,13 +131,22 @@ def state_payload(game, include_secrets=False):
                 "".join(seg for seg in "abfg" if seg in digit_segments[digit])
                 for digit in str(card.number)
             ]
+            clue = item["peek"]
+            available = _eligible_numbers(game)
+            item["candidates"] = [n for n in available if [
+                "".join(seg for seg in "abfg" if seg in digit_segments[digit])
+                for digit in str(n)
+            ] == clue]
         cards.append(item)
     numbers = list(BingoNumber.objects.order_by("number").values("number", "enabled"))
+    pinball_low, pinball_high = PINBALL_RANGES.get(game.pinball_range, (1, 15))
+    pinball_candidates = _eligible_numbers(game, pinball_low, pinball_high)
     return {
         "mode": game.active_mode,
         "next_mode": game.next_mode if include_secrets else None,
         "pinball_range": game.pinball_range,
         "half_range": game.half_range,
+        "pinball_candidates": pinball_candidates,
         "reloads_remaining": game.reloads_remaining if include_secrets else None,
         "round_number": game.round_number,
         "is_started": game.is_started,
