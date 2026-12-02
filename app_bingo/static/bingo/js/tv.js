@@ -7,6 +7,28 @@
  const csrf=()=>document.cookie.split("; ").find(x=>x.startsWith("csrftoken="))?.split("=")[1]||"";
  const toast=m=>{const e=$("#toast");e.textContent=m;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2200)};
  async function api(url,opt={}){const token=csrf()||document.querySelector("[name=csrfmiddlewaretoken]")?.value||"";const r=await fetch(url,{...opt,headers:{"Content-Type":"application/json","X-CSRFToken":token,...(opt.headers||{})}});const raw=await r.text();let d={};try{d=raw?JSON.parse(raw):{}}catch(_){d={error:raw.slice(0,160)}}if(!r.ok)throw Error(d.error||("通信エラー（HTTP "+r.status+"）"));return d}
+ // Special-mode celebration overlay. Lightweight canvas particles; no external assets.
+ const fx=document.createElement("canvas");fx.id="fireworks-layer";document.body.appendChild(fx);
+ const fxctx=fx.getContext("2d");let particles=[],fxFrame=0;
+ function resizeFx(){fx.width=window.innerWidth*devicePixelRatio;fx.height=window.innerHeight*devicePixelRatio;fx.style.width="100vw";fx.style.height="100vh";fxctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
+ window.addEventListener("resize",resizeFx);resizeFx();
+ function fireworks(mode){
+  if(mode==="default")return;
+  const palettes={pinball:["#ffd166","#ff6b6b","#70e1ff"],half:["#7cf7c5","#65a7ff","#fff08a"],peek:["#b8ff7a","#8bf5ff","#ffffff"],third:["#ff9de2","#ffd166","#a9a0ff"]};
+  const colors=palettes[mode]||palettes.third;
+  const w=window.innerWidth,h=window.innerHeight;
+  for(let burst=0;burst<4;burst++){
+   const ox=w*(.18+Math.random()*.64),oy=h*(.12+Math.random()*.34);
+   for(let i=0;i<42;i++){const a=Math.PI*2*i/42+Math.random()*.12,s=1.4+Math.random()*4.2;particles.push({x:ox,y:oy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:55+Math.random()*25,max:80,color:colors[Math.floor(Math.random()*colors.length)],size:1.5+Math.random()*2.8})}
+  }
+  if(!fxFrame)animateFx();
+ }
+ function animateFx(){
+  fxFrame=requestAnimationFrame(animateFx);fxctx.clearRect(0,0,window.innerWidth,window.innerHeight);
+  particles=particles.filter(p=>p.life>0);
+  for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.035;p.vx*=.992;p.life--;fxctx.globalAlpha=Math.max(0,p.life/p.max);fxctx.fillStyle=p.color;fxctx.beginPath();fxctx.arc(p.x,p.y,p.size,0,Math.PI*2);fxctx.fill()}
+  fxctx.globalAlpha=1;if(!particles.length){cancelAnimationFrame(fxFrame);fxFrame=0;fxctx.clearRect(0,0,window.innerWidth,window.innerHeight)}
+ }
  function render(d){
   state=d;
   $("#mode-label").textContent=({default:"DEFAULT",pinball:"MODE 1 · PINBALL",half:"MODE 2 · HALF & HALF",peek:"MODE 3 · PEEK CARD",third:"MODE 4 · 1/3 GAME"})[d.mode]||d.mode;
@@ -50,7 +72,7 @@
   const card=state.cards.find(x=>x.slot===slot);
   if(!card||card.revealed){toast("このカードは開けられません");return}
   busy=true;
-  try{await api("/bingo/api/tv/reveal/"+slot+"/",{method:"POST",body:"{}"});await refresh();toast("カード "+slot+" を開きました")}
+  try{await api("/bingo/api/tv/reveal/"+slot+"/",{method:"POST",body:"{}"});await refresh();fireworks(state?.mode);toast("カード "+slot+" を開きました")}
   catch(e){toast(e.message);await refresh()}finally{busy=false}
  }
  async function nextCards(){
