@@ -54,7 +54,6 @@ class BingoCard(models.Model):
         ordering = ["slot"]
         constraints = [
             models.UniqueConstraint(fields=["game", "slot"], name="bingo_unique_game_slot"),
-            models.UniqueConstraint(fields=["game", "number"], name="bingo_unique_game_card_number"),
         ]
         verbose_name = "トランプ"
         verbose_name_plural = "トランプ"
