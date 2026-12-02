@@ -25,17 +25,19 @@
    el.querySelector(".card-back small").textContent=card?.revealed?"OPEN":(revealed?"WAIT":"PRESS "+slot);
    peekEl.classList.toggle("peek-digit",d.mode==="peek"&&!card?.revealed);
    const candidates=el.querySelector(".candidate-numbers");
-   if(candidates)candidates.textContent=(d.mode==="third"&&!card?.revealed&&Array.isArray(card?.candidates))?"候補 "+card.candidates.join(" · "):"";
+   if(candidates){
+    const list=(d.mode==="third"||d.mode==="peek")&&!card?.revealed&&Array.isArray(card?.candidates)?card.candidates:null;
+    candidates.textContent=list&&list.length?"候補 "+list.join(" · "):"";
+   }
   });
   const drawn=new Set(d.drawn_numbers||[]);board.innerHTML="";
   for(let n=1;n<=75;n++){const e=document.createElement("div");e.className="number-cell"+(drawn.has(n)?" drawn":"");e.textContent=n;board.appendChild(e)}
   const slots=$("#pinball-slots");
   if(slots){
    slots.innerHTML="";
-   for(let n=1;n<=15;n++){
-    if(drawn.has(n)) continue;
+   (d.pinball_candidates||[]).forEach(n=>{
     const cell=document.createElement("div");cell.className="pinball-slot";cell.textContent=n;slots.appendChild(cell);
-   }
+   });
   }
   $("#last-number").textContent=d.drawn_numbers?.at(-1)??"--";
   $("#draw-count").textContent=drawn.size+" / 75";
