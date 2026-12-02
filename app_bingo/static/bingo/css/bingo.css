@@ -26,3 +26,60 @@
 /* Candidate hints for MODE 3 / MODE 4 */
 .candidate-numbers{max-width:100%;line-height:1.55;overflow-wrap:anywhere}
 .tv-next-row .action-button{cursor:pointer}
+
+
+/* 1080p TV layout: keep the whole game visible without page scrolling. */
+html,body.tv-body{width:100%;height:100%;min-height:0;margin:0;overflow:hidden}
+.tv-body{height:100vh;height:100dvh;overscroll-behavior:none}
+.tv-shell{width:100%;height:100%;max-width:none;margin:0 auto;padding:clamp(10px,1.35vh,18px) clamp(18px,2vw,36px);display:flex;flex-direction:column;gap:clamp(5px,.8vh,10px);overflow:hidden}
+.tv-header{flex:0 0 auto;min-height:5.5vh}
+.brand{font-size:clamp(27px,3.2vw,48px)}
+.cards{flex:0 0 auto;height:clamp(190px,27vh,300px);width:min(100%,1120px);margin:0 auto;gap:clamp(12px,2vw,28px);perspective:1600px}
+.playing-card{height:100%;aspect-ratio:auto}
+.card-back,.card-front{border-radius:clamp(10px,1.2vw,18px)}
+.card-number{font-size:clamp(45px,6.5vw,104px)}
+.tv-next-row{flex:0 0 auto;margin:0 auto}
+.tv-next-row .action-button{padding:clamp(7px,1vh,12px) 20px}
+.keyboard-hint{flex:0 0 auto;font-size:clamp(11px,1vw,14px)}
+.last-draw{flex:0 0 auto;margin:0 auto;padding:clamp(6px,.9vh,12px) 18px;min-height:6vh}
+.history-section{flex:1 1 auto;min-height:0;margin-top:0;display:flex;flex-direction:column}
+.section-title{flex:0 0 auto;margin:0 0 6px}
+.number-board{flex:1 1 auto;min-height:0;grid-template-rows:repeat(5,minmax(0,1fr));gap:clamp(3px,.45vw,7px)}
+.number-cell{min-height:0;aspect-ratio:auto;font-size:clamp(12px,1.35vw,19px);border-radius:5px}
+.pinball-panel{flex:0 0 auto;width:min(100%,1050px);margin:0 auto;padding:clamp(8px,1vh,14px)}
+#pinball-canvas{height:clamp(95px,13vh,145px);width:100%;object-fit:fill;margin:5px 0}
+.pinball-slots{gap:4px;margin:6px 0}
+.pinball-slot{min-height:clamp(25px,3.4vh,38px);font-size:clamp(13px,1.5vw,20px)}
+.pinball-panel>div{align-items:center}
+.pinball-panel strong{font-size:clamp(18px,2vw,24px)}
+.half-panel{flex:0 0 auto;margin:0 auto;padding:clamp(8px,1vh,14px)}
+.toast{bottom:3vh}
+#fireworks-layer{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}
+.playing-card.revealed .card-inner{animation:card-page-flip 1.05s cubic-bezier(.2,.78,.22,1) both}
+.playing-card.revealed{animation:card-lift-and-settle 1.05s cubic-bezier(.2,.78,.22,1) both}
+@keyframes card-page-flip{
+  0%{transform:translateY(0) rotateY(0) rotateZ(0) scale(1)}
+  18%{transform:translateY(-28px) rotateY(12deg) rotateZ(-2deg) scale(1.035)}
+  48%{transform:translateY(-18px) rotateY(105deg) rotateZ(1deg) scale(1.055)}
+  78%{transform:translateY(3px) rotateY(190deg) rotateZ(0) scale(1.015)}
+  100%{transform:translateY(0) rotateY(180deg) rotateZ(0) scale(1)}
+}
+@keyframes card-lift-and-settle{
+  0%,100%{filter:drop-shadow(0 0 0 transparent)}
+  25%{filter:drop-shadow(0 16px 22px #0009)}
+  75%{filter:drop-shadow(0 7px 12px #0006)}
+}
+@media(max-height:850px){
+ .tv-shell{gap:4px;padding-top:7px;padding-bottom:7px}
+ .cards{height:24vh}
+ .last-draw{min-height:5vh}
+ .pinball-panel{padding:5px}
+ #pinball-canvas{height:10vh}
+ .pinball-slot{min-height:22px}
+}
+@media(max-width:900px){
+ .tv-shell{padding-left:12px;padding-right:12px}
+ .cards{gap:8px;height:24vh}
+ .card-back,.card-front{border-width:4px}
+ .candidate-numbers{font-size:clamp(8px,1.4vw,13px)}
+}
