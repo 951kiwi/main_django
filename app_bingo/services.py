@@ -39,16 +39,17 @@ def _make_cards(game, mode):
     if mode == "third":
         if len(eligible) < 12:
             raise ValidationError("3分の1ゲームには候補番号が12個以上必要です。")
-        picks = random.sample(eligible, 12)
         for slot in range(4):
-            options = picks[slot * 3:(slot + 1) * 3]
+            # 1枚のカード内の候補3つは重複させず、カード間の数字重複は許可する
+            options = random.sample(eligible, 3)
             chosen = random.choice(options)
             BingoCard.objects.create(game=game, slot=slot + 1, number=chosen, candidates=options)
         return
 
     if len(eligible) < 4:
         raise ValidationError(f"選択範囲に未抽選番号が4個ありません（残り{len(eligible)}個）。")
-    for slot, number in enumerate(random.sample(eligible, 4), start=1):
+    # 過去に抽選されていない有効番号から、カード間の重複を許可して4枚分選ぶ
+    for slot, number in enumerate(random.choices(eligible, k=4), start=1):
         BingoCard.objects.create(game=game, slot=slot, number=number)
 
 
