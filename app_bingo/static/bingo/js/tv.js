@@ -65,15 +65,26 @@
   $("#draw-count").textContent=drawn.size+" / 75";
   $("#remaining").textContent=(75-drawn.size)+" NUMBERS LEFT";
  }
+ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function refresh(){try{render(await api("/bingo/api/tv/state/"))}catch(e){console.error(e)}}
+ function cardElement(slot){return document.querySelector(".playing-card[data-slot=\\""+slot+"\\"]")}
+ function clearOpening(card){card.classList.remove("opening","opening-zoom");["position","left","top","width","height","margin","transition"].forEach(k=>card.style.removeProperty(k));document.body.classList.remove("is-opening")}
+ async function boot(){
+  const started=performance.now(),terminal=document.querySelector("#startup-terminal"),log=document.querySelector("#startup-log"),status=document.querySelector("#startup-status");
+  const line=(msg,result)=>{const el=document.createElement("div");el.className="terminal-line";el.textContent="[BINGO] "+msg+"  "+result;log.appendChild(el)};
+  terminal.classList.remove("hidden");line("POWER ON / DISPLAY INITIALIZE","RUN");await sleep(160);line("CONNECTING TO DJANGO APPLICATION","RUN");await sleep(160);line("GET /bingo/api/tv/state/","RUN");
+  try{const data=await api("/bingo/api/tv/state/");line("DATABASE READ : GAME / CARDS / DRAW HISTORY","OK");await sleep(180);render(data);line("GAME STATE LOADED : "+(data.drawn_numbers?.length||0)+" DRAWN","OK");await sleep(180);line("RENDER TV DISPLAY / KEYBOARD CONTROL","OK");await sleep(Math.max(0,2100-(performance.now()-started)));status.textContent="SYSTEM READY";terminal.classList.add("terminal-finish");await sleep(250);terminal.classList.add("hidden");setInterval(refresh,1800)}catch(e){line("BOOT ERROR : "+e.message,"FAIL");status.textContent="CONNECTION ERROR";await sleep(2200);terminal.classList.add("hidden");toast("初期読み込みに失敗しました。画面を再読み込みしてください")}
+ }
  async function reveal(slot){
   if(busy||!state)return;
   if((state.cards||[]).some(c=>c.revealed)){toast("1枚開いています。テンキー5で次へ進んでください");return}
   const card=state.cards.find(x=>x.slot===slot);
   if(!card||card.revealed){toast("このカードは開けられません");return}
-  busy=true;
-  try{await api("/bingo/api/tv/reveal/"+slot+"/",{method:"POST",body:"{}"});await refresh();fireworks(state?.mode);toast("カード "+slot+" を開きました")}
-  catch(e){toast(e.message);await refresh()}finally{busy=false}
+  busy=true;const modeAtReveal=state.mode,target=cardElement(slot),rect=target.getBoundingClientRect();
+  target.style.position="fixed";target.style.left=rect.left+"px";target.style.top=rect.top+"px";target.style.width=rect.width+"px";target.style.height=rect.height+"px";target.style.margin="0";target.style.transition="left 1.65s cubic-bezier(.12,.72,.18,1),top 1.65s cubic-bezier(.12,.72,.18,1),width 1.65s cubic-bezier(.12,.72,.18,1),height 1.65s cubic-bezier(.12,.72,.18,1)";target.classList.add("opening");document.body.classList.add("is-opening");
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{target.classList.add("opening-zoom");target.style.left="12vw";target.style.top="7vh";target.style.width="76vw";target.style.height="86vh"}));
+  try{await sleep(1850);clearOpening(target);await api("/bingo/api/tv/reveal/"+slot+"/",{method:"POST",body:"{}"});await refresh();fireworks(modeAtReveal);toast("カード "+slot+" を開きました")}
+  catch(e){clearOpening(target);toast(e.message);await refresh()}finally{busy=false}
  }
  async function nextCards(){
   if(busy||!state)return;
@@ -116,5 +127,5 @@
  }
  $("#pinball-start").addEventListener("click",pinball);
  $("#next-cards")?.addEventListener("click",nextCards);
- refresh();setInterval(refresh,1800);
+ boot();
 })();
