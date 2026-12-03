@@ -83,3 +83,31 @@ html,body.tv-body{width:100%;height:100%;min-height:0;margin:0;overflow:hidden}
  .card-back,.card-front{border-width:4px}
  .candidate-numbers{font-size:clamp(8px,1.4vw,13px)}
 }
+
+
+/* Boot console reports the actual API/database state load. */
+.startup-terminal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:#03070d;padding:20px;opacity:1;transition:opacity .28s ease}
+.startup-terminal.hidden{display:none!important}
+.terminal-window{width:min(760px,94vw);min-height:390px;padding:24px 28px;border:1px solid #24533f;border-radius:12px;background:linear-gradient(145deg,#07140f,#050b10 70%);box-shadow:0 0 55px #00ff8a18,inset 0 0 35px #00ff8a08;color:#b5ffd4;font-family:Consolas,"Courier New",monospace}
+.terminal-top{display:flex;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid #1c4935;color:#74b995;font-size:12px;letter-spacing:.12em}
+.terminal-lights{color:#4ee58d;white-space:nowrap}
+.terminal-brand{margin-top:34px;font-size:clamp(42px,8vw,72px);font-weight:1000;letter-spacing:.12em;color:#eafff2;text-shadow:0 0 22px #3cff9b55}
+.terminal-brand b{color:#57e99b}
+.terminal-subtitle{margin:2px 0 24px;color:#5ba982;font-size:12px;letter-spacing:.16em}
+.terminal-log{min-height:126px;display:flex;flex-direction:column;gap:9px;font-size:clamp(11px,1.5vw,14px)}
+.terminal-line{display:flex;gap:9px;align-items:center;flex-wrap:wrap;color:#b5ffd4}
+.terminal-status{margin-top:20px;padding-top:12px;border-top:1px solid #1c4935;color:#8cffba;font-size:12px;letter-spacing:.2em}
+.terminal-status:after{content:"";display:inline-block;width:7px;height:14px;margin-left:8px;vertical-align:middle;background:#65ffa8;animation:terminal-cursor .7s steps(2) infinite}
+@keyframes terminal-cursor{50%{opacity:0}}
+.terminal-finish{opacity:0;pointer-events:none}
+body.is-opening:before{content:"";position:fixed;inset:0;z-index:55;background:radial-gradient(ellipse at center,#15233c 0%,#050912 72%);animation:opening-vignette 1.65s ease both}
+.playing-card.opening{z-index:60;perspective:1800px;filter:drop-shadow(0 0 18px #f6c65b99);transform-origin:center center;animation:opening-rumble .12s linear infinite}
+.playing-card.opening .card-inner{transition:none;transform:rotateY(0deg)!important}
+.playing-card.opening .card-back{box-shadow:0 0 45px #f6c65b55,0 0 120px #f6c65b33,inset 0 0 35px #ffffff22}
+.playing-card.opening-zoom{filter:drop-shadow(0 0 45px #f6c65bcc)}
+.playing-card.opening-zoom .card-index{font-size:clamp(70px,16vw,190px)}
+.playing-card.opening-zoom .card-pattern{font-size:clamp(80px,18vw,220px)}
+.playing-card.opening-zoom .card-back small{font-size:clamp(16px,2.5vw,28px)}
+@keyframes opening-rumble{0%{margin-left:-2px}25%{margin-left:2px}50%{margin-left:-1px}75%{margin-left:1px}100%{margin-left:0}}
+@keyframes opening-vignette{0%{opacity:0}35%{opacity:.92}100%{opacity:.86}}
+@media(prefers-reduced-motion:reduce){.playing-card.opening{animation:none}.startup-terminal *{animation:none!important}}
