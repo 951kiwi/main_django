@@ -50,7 +50,15 @@
    if(candidates){
     const list=(d.mode==="third"||d.mode==="peek")&&!card?.revealed&&Array.isArray(card?.candidates)?card.candidates:null;
     candidates.textContent=list&&list.length?"候補 "+list.join(" · "):"";
+    candidates.classList.remove("is-overflowing");
    }
+  });
+  requestAnimationFrame(()=>{
+   document.querySelectorAll(".candidate-numbers").forEach(el=>{
+    const hasText=!!el.textContent.trim();
+    const overflow=hasText&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1);
+    el.classList.toggle("is-overflowing",overflow);
+   });
   });
   const drawn=new Set(d.drawn_numbers||[]);board.innerHTML="";
   for(let n=1;n<=75;n++){const e=document.createElement("div");e.className="number-cell"+(drawn.has(n)?" drawn":"");e.textContent=n;board.appendChild(e)}
