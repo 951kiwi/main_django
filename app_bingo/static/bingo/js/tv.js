@@ -113,7 +113,7 @@
    ["echo CHRISTMAX BINGO GAME",""],
    ["set GAME_MODE="+(modeNames[data.mode]||String(data.mode||"DEFAULT")),"[OK]"],
    ["set ROUND="+data.round_number,"[OK]"],
-   ["taskkill /IM christmax_bingo.exe /F","[PROCESS CHECKED]"],
+   ["echo Checking previous game session...","[OK]"],
    ["start christmax_bingo.exe --round "+data.round_number+" --mode "+(data.mode||"default"),""],
    ["echo Loading game configuration...","[OK]"],
    ["echo Assigning four bingo cards...","[OK]"],
