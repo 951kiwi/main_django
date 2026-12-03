@@ -1,6 +1,6 @@
 (() => {
  const $=s=>document.querySelector(s), board=$("#number-board");
- let state=null,busy=false,pinballBusy=false;
+ let state=null,busy=false,pinballBusy=false,lastRoundNumber=null,roundConsoleActive=false;
  const digitSegments={0:"abcdef",1:"bc",2:"abged",3:"abgcd",4:"fgbc",5:"afgcd",6:"afgecd",7:"abc",8:"abcdefg",9:"abfgcd"};
  const digitMarkup=active=>'<i class="seg-digit">'+"abcdefg".split("").map(seg=>'<b class="seg '+(active.includes(seg)?seg+" on":seg)+'"></b>').join("")+'<b class="seg dp"></b></i>';
  const renderFullNumber=value=>String(value).split("").map(d=>digitMarkup(digitSegments[d]||"")).join("");
@@ -30,6 +30,8 @@
   fxctx.globalAlpha=1;if(!particles.length){cancelAnimationFrame(fxFrame);fxFrame=0;fxctx.clearRect(0,0,window.innerWidth,window.innerHeight)}
  }
  function render(d){
+  const previousRound=lastRoundNumber;
+  lastRoundNumber=Number(d.round_number||0);
   state=d;
   $("#mode-label").textContent=({default:"DEFAULT",pinball:"MODE 1 · PINBALL",half:"MODE 2 · HALF & HALF",peek:"MODE 3 · PEEK CARD",third:"MODE 4 · 1/3 GAME"})[d.mode]||d.mode;
   $("#pinball-panel").classList.toggle("hidden",d.mode!=="pinball");
@@ -72,16 +74,61 @@
   $("#last-number").textContent=d.drawn_numbers?.at(-1)??"--";
   $("#draw-count").textContent=drawn.size+" / 75";
   $("#remaining").textContent=(75-drawn.size)+" NUMBERS LEFT";
+  if(previousRound!==null&&lastRoundNumber>previousRound)showRoundStartConsole(d);
  }
  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  updateClock();setInterval(updateClock,1000);
  async function refresh(){try{render(await api("/bingo/api/tv/state/"))}catch(e){console.error(e)}}
  function cardElement(slot){return document.querySelector("[data-slot=\'"+slot+"\'].playing-card")}
- function clearOpening(card){card.classList.remove("opening","opening-zoom");["position","left","top","width","height","margin","transition"].forEach(k=>card.style.removeProperty(k));document.body.classList.remove("is-opening")}
+ function clearOpening(card){
+  card.classList.remove("opening","opening-zoom");
+  ["position","left","top","width","height","margin","transition","z-index","transform","transform-origin"].forEach(k=>card.style.removeProperty(k));
+  const placeholder=card._openingPlaceholder;
+  if(placeholder&&placeholder.parentNode){placeholder.replaceWith(card);delete card._openingPlaceholder;}
+  document.body.classList.remove("is-opening");
+ }
  function updateClock(){
   const el=$("#tv-clock");if(!el)return;
   const now=new Date();
   el.textContent=now.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
+ }
+ async function showRoundStartConsole(data){
+  if(roundConsoleActive)return;
+  roundConsoleActive=true;
+  const terminal=$("#startup-terminal"),log=$("#startup-log"),status=$("#startup-status");
+  const line=(command,result="")=>{
+   const el=document.createElement("div");el.className="terminal-line";
+   const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="C:\\CHRISTMAX>";
+   const cmd=document.createElement("span");cmd.textContent=" "+command;
+   const out=document.createElement("span");out.className="terminal-result";out.textContent=result;
+   el.append(prompt,cmd,out);log.appendChild(el);log.scrollTop=log.scrollHeight;
+  };
+  const modeNames={default:"DEFAULT",pinball:"PINBALL",half:"HALF",peek:"PEEK",third:"THIRD"};
+  terminal.classList.remove("hidden","terminal-finish");
+  log.innerHTML="";
+  status.textContent="EXECUTING COMMAND...";
+  const commands=[
+   ["cls",""],
+   ["cd /d C:\\CHRISTMAX",""],
+   ["echo CHRISTMAX BINGO GAME",""],
+   ["set GAME_MODE="+(modeNames[data.mode]||String(data.mode||"DEFAULT")),"[OK]"],
+   ["set ROUND="+data.round_number,"[OK]"],
+   ["taskkill /IM christmax_bingo.exe /F","[PROCESS CHECKED]"],
+   ["start christmax_bingo.exe --round "+data.round_number+" --mode "+(data.mode||"default"),""],
+   ["echo Loading game configuration...","[OK]"],
+   ["echo Assigning four bingo cards...","[OK]"],
+   ["echo Preparing number board 1-75...","[OK]"],
+   ["echo Connecting display controller...","[CONNECTED]"],
+   ["echo CHRISTMAX BINGO GAME READY","[SUCCESS]"]
+  ];
+  try{
+   for(let i=0;i<commands.length;i++){line(commands[i][0],commands[i][1]);await sleep(65)}
+   status.textContent="C:\\CHRISTMAX> _";
+   await sleep(900);
+  }finally{
+   terminal.classList.add("terminal-finish");await sleep(220);terminal.classList.add("hidden");
+   roundConsoleActive=false;
+  }
  }
  async function boot(){
   const started=performance.now(),terminal=$("#startup-terminal"),log=$("#startup-log"),status=$("#startup-status");
@@ -151,7 +198,10 @@
   const card=state.cards.find(x=>x.slot===slot);
   if(!card||card.revealed){toast("このカードは開けられません");return}
   busy=true;const modeAtReveal=state.mode,target=cardElement(slot),rect=target.getBoundingClientRect();
-  target.style.position="fixed";target.style.left=rect.left+"px";target.style.top=rect.top+"px";target.style.width=rect.width+"px";target.style.height=rect.height+"px";target.style.margin="0";target.style.transition="left 1.65s cubic-bezier(.12,.72,.18,1),top 1.65s cubic-bezier(.12,.72,.18,1),width 1.65s cubic-bezier(.12,.72,.18,1),height 1.65s cubic-bezier(.12,.72,.18,1)";target.classList.add("opening");document.body.classList.add("is-opening");
+  const placeholder=document.createElement("div");placeholder.className="playing-card-placeholder";placeholder.style.width=rect.width+"px";placeholder.style.height=rect.height+"px";
+  target.parentNode.insertBefore(placeholder,target);target._openingPlaceholder=placeholder;
+  document.body.appendChild(target);
+  target.style.position="fixed";target.style.left=rect.left+"px";target.style.top=rect.top+"px";target.style.width=rect.width+"px";target.style.height=rect.height+"px";target.style.margin="0";target.style.zIndex="60";target.style.transform="none";target.style.transformOrigin="center";target.style.transition="left 1.65s cubic-bezier(.12,.72,.18,1),top 1.65s cubic-bezier(.12,.72,.18,1),width 1.65s cubic-bezier(.12,.72,.18,1),height 1.65s cubic-bezier(.12,.72,.18,1)";target.classList.add("opening");document.body.classList.add("is-opening");
   requestAnimationFrame(()=>requestAnimationFrame(()=>{target.classList.add("opening-zoom");target.style.left="12vw";target.style.top="7vh";target.style.width="76vw";target.style.height="86vh"}));
   try{await sleep(1850);clearOpening(target);await api("/bingo/api/tv/reveal/"+slot+"/",{method:"POST",body:"{}"});await refresh();fireworks(modeAtReveal);toast("カード "+slot+" を開きました")}
   catch(e){clearOpening(target);toast(e.message);await refresh()}finally{busy=false}
