@@ -66,14 +66,61 @@
   $("#remaining").textContent=(75-drawn.size)+" NUMBERS LEFT";
  }
  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ updateClock();setInterval(updateClock,1000);
  async function refresh(){try{render(await api("/bingo/api/tv/state/"))}catch(e){console.error(e)}}
  function cardElement(slot){return document.querySelector("[data-slot=\'"+slot+"\'].playing-card")}
  function clearOpening(card){card.classList.remove("opening","opening-zoom");["position","left","top","width","height","margin","transition"].forEach(k=>card.style.removeProperty(k));document.body.classList.remove("is-opening")}
+ function updateClock(){
+  const el=$("#tv-clock");if(!el)return;
+  const now=new Date();
+  el.textContent=now.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
+ }
  async function boot(){
-  const started=performance.now(),terminal=document.querySelector("#startup-terminal"),log=document.querySelector("#startup-log"),status=document.querySelector("#startup-status");
-  const line=(msg,result)=>{const el=document.createElement("div");el.className="terminal-line";el.textContent="[BINGO] "+msg+"  "+result;log.appendChild(el)};
-  terminal.classList.remove("hidden");line("POWER ON / DISPLAY INITIALIZE","RUN");await sleep(160);line("CONNECTING TO DJANGO APPLICATION","RUN");await sleep(160);line("GET /bingo/api/tv/state/","RUN");
-  try{const data=await api("/bingo/api/tv/state/");line("DATABASE READ : GAME / CARDS / DRAW HISTORY","OK");await sleep(180);render(data);line("GAME STATE LOADED : "+(data.drawn_numbers?.length||0)+" DRAWN","OK");await sleep(180);line("RENDER TV DISPLAY / KEYBOARD CONTROL","OK");await sleep(Math.max(0,2100-(performance.now()-started)));status.textContent="SYSTEM READY";terminal.classList.add("terminal-finish");await sleep(250);terminal.classList.add("hidden");setInterval(refresh,1800)}catch(e){line("BOOT ERROR : "+e.message,"FAIL");status.textContent="CONNECTION ERROR";await sleep(2200);terminal.classList.add("hidden");toast("初期読み込みに失敗しました。画面を再読み込みしてください")}
+  const started=performance.now(),terminal=$("#startup-terminal"),log=$("#startup-log"),status=$("#startup-status");
+  const line=(command,result="")=>{
+   const el=document.createElement("div");el.className="terminal-line";
+   const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="C:\\CHRISTMAX>";
+   const cmd=document.createElement("span");cmd.textContent=" "+command;
+   const out=document.createElement("span");out.className="terminal-result";out.textContent=result;
+   el.append(prompt,cmd,out);log.appendChild(el);log.scrollTop=log.scrollHeight;
+  };
+  terminal.classList.remove("hidden");
+  const commands=[
+   ["echo CHRISTMAX BINGO GAME",""],
+   ["ver","Microsoft Windows [Version 10.0.19045.0]"],
+   ["cd /d C:\\CHRISTMAX",""],
+   ["set GAME_MODE=TV",""],
+   ["ping 127.0.0.1 -n 1","Reply from 127.0.0.1: bytes=32 time<1ms TTL=128"],
+   ["echo Checking display output...","OK"],
+   ["echo Connecting to Django application...",""],
+   ["curl -s http://localhost/bingo/api/tv/state/",""],
+   ["echo Loading game configuration...",""],
+   ["echo Loading card assignments...",""],
+   ["echo Loading draw history...",""],
+   ["echo Preparing 75-number board...",""],
+   ["echo Initializing keyboard input...",""],
+   ["echo Rendering display...",""]
+  ];
+  try{
+   for(let i=0;i<commands.length;i++){
+    line(commands[i][0],commands[i][1]);await sleep(85);
+    if(i===7){
+     const data=await api("/bingo/api/tv/state/");
+     line("type game_state.json","[DB OK] game / cards / draw history loaded");
+     render(data);
+     line("echo Drawn numbers: "+(data.drawn_numbers?.length||0),"");
+    }
+   }
+   line("start christmax_bingo.exe","SYSTEM READY");
+   await sleep(Math.max(0,2900-(performance.now()-started)));
+   status.textContent="C:\\CHRISTMAX> _";
+   terminal.classList.add("terminal-finish");await sleep(220);terminal.classList.add("hidden");
+   setInterval(refresh,1800);
+  }catch(e){
+   line("ERROR: "+e.message,"[FAILED]");status.textContent="BOOT FAILED";
+   await sleep(2200);terminal.classList.add("hidden");
+   toast("初期読み込みに失敗しました。画面を再読み込みしてください");
+  }
  }
  async function reveal(slot){
   if(busy||!state)return;
