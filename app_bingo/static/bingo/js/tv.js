@@ -67,7 +67,7 @@
  }
  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function refresh(){try{render(await api("/bingo/api/tv/state/"))}catch(e){console.error(e)}}
- function cardElement(slot){return document.querySelector(".playing-card[data-slot=\\""+slot+"\\"]")}
+ function cardElement(slot){return document.querySelector("[data-slot=\'"+slot+"\'].playing-card")}
  function clearOpening(card){card.classList.remove("opening","opening-zoom");["position","left","top","width","height","margin","transition"].forEach(k=>card.style.removeProperty(k));document.body.classList.remove("is-opening")}
  async function boot(){
   const started=performance.now(),terminal=document.querySelector("#startup-terminal"),log=document.querySelector("#startup-log"),status=document.querySelector("#startup-status");
