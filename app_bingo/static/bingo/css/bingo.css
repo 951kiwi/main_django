@@ -134,3 +134,7 @@ body.is-opening:before{content:"";position:fixed;inset:0;z-index:55;background:r
 /* Hide candidate hints when they exceed the space available inside a card. */
 .candidate-numbers{max-height:2.6em;min-height:0;line-height:1.3;overflow:hidden}
 .candidate-numbers.is-overflowing{visibility:hidden}
+
+
+/* Keep the original card's grid space while the zooming card is portaled to the viewport. */
+.playing-card-placeholder{visibility:hidden;pointer-events:none;min-width:0;aspect-ratio:5/7}
