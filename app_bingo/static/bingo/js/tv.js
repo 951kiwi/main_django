@@ -93,31 +93,46 @@
    el.append(prompt,cmd,out);log.appendChild(el);log.scrollTop=log.scrollHeight;
   };
   terminal.classList.remove("hidden");
-  const commands=[
-   ["echo CHRISTMAX BINGO GAME",""],
-   ["ver","Microsoft Windows [Version 10.0.19045.0]"],
-   ["cd /d C:\\CHRISTMAX",""],
-   ["set GAME_MODE=TV",""],
-   ["ping 127.0.0.1 -n 1","Reply from 127.0.0.1: bytes=32 time<1ms TTL=128"],
-   ["echo Checking display output...","OK"],
-   ["echo Connecting to Django application...",""],
-   ["curl -s http://localhost/bingo/api/tv/state/",""],
-   ["echo Loading game configuration...",""],
-   ["echo Loading card assignments...",""],
-   ["echo Loading draw history...",""],
-   ["echo Preparing 75-number board...",""],
-   ["echo Initializing keyboard input...",""],
-   ["echo Rendering display...",""]
+  log.innerHTML="";
+  const phases=[
+   "SYSTEM CHECK","DISPLAY CHECK","NETWORK CHECK","DJANGO CHECK","DATABASE CHECK",
+   "GAME CONFIG","CARD MANAGER","NUMBER MANAGER","DRAW HISTORY","INPUT DEVICE",
+   "KEYBOARD MAP","ANIMATION ENGINE","SOUND ENGINE","FIREWORKS ENGINE","LAYOUT ENGINE",
+   "FONT LOADER","ASSET LOADER","CACHE CHECK","FINAL CHECK","GAME START"
   ];
+  const actions=[
+   ["echo Initializing subsystem","OK"],["dir /b","FILES FOUND"],["set STATUS=READY",""],
+   ["echo Checking module","PASS"],["call scripts\\check_module.bat","0"],["ping 127.0.0.1 -n 1","Reply: time<1ms TTL=128"],
+   ["echo Loading configuration","DONE"],["echo Verifying resources","OK"],["type config\\system.ini","[VALID]"],["echo Module completed",""]
+  ];
+  const commands=[];
+  for(let p=0;p<phases.length;p++){
+   commands.push(["echo ===== "+phases[p]+" =====",""]);
+   for(let n=0;n<9;n++){
+    const action=actions[(p*3+n)%actions.length];
+    commands.push([action[0]+" "+String(p+1).padStart(2,"0")+"-"+String(n+1).padStart(2,"0"),action[1]]);
+   }
+  }
+  // 20 phase headers + 180 task lines = 200 command-prompt lines.
+  commands.splice(68,0,
+   ["echo Connecting to Django application...",""],
+   ["curl -s http://localhost/bingo/api/tv/state/",""]
+  );
   try{
+   let loaded=false;
    for(let i=0;i<commands.length;i++){
-    line(commands[i][0],commands[i][1]);await sleep(85);
-    if(i===7){
+    line(commands[i][0],commands[i][1]);
+    if(!loaded&&i>=69){
      const data=await api("/bingo/api/tv/state/");
      line("type game_state.json","[DB OK] game / cards / draw history loaded");
-     render(data);
+     render(data);loaded=true;
      line("echo Drawn numbers: "+(data.drawn_numbers?.length||0),"");
     }
+    await sleep(8);
+   }
+   if(!loaded){
+    const data=await api("/bingo/api/tv/state/");render(data);
+    line("type game_state.json","[DB OK] game / cards / draw history loaded");
    }
    line("start christmax_bingo.exe","SYSTEM READY");
    await sleep(Math.max(0,2900-(performance.now()-started)));
