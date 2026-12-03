@@ -3,6 +3,15 @@
 {% block body_class %}tv-body{% endblock %}
 {% block content %}
 <main class="tv-shell"><div hidden>{% csrf_token %}</div>
+  <section id="startup-terminal" class="startup-terminal hidden" aria-live="polite">
+    <div class="terminal-window">
+      <div class="terminal-top"><span class="terminal-lights">● ● ●</span><span>BINGO SYSTEM / BOOT CONSOLE</span><span>1080P</span></div>
+      <div class="terminal-brand">BINGO <b>GAME</b></div>
+      <div class="terminal-subtitle">INITIALIZING LIVE DRAWING SYSTEM...</div>
+      <div id="startup-log" class="terminal-log"></div>
+      <div id="startup-status" class="terminal-status">BOOTING...</div>
+    </div>
+  </section>
   <header class="tv-header"><div class="brand">BINGO <span>GAME</span></div><div id="mode-label" class="mode-pill">READY</div></header>
   <section id="pinball-panel" class="pinball-panel hidden">
     <div><small>PINBALL RANGE</small><strong id="pinball-range">1 - 15</strong></div>
@@ -29,4 +38,4 @@
   <div id="toast" class="toast" aria-live="polite"></div>
 </main>
 {% endblock %}
-{% block scripts %}<script src="/static/bingo/js/tv.js?v=20261202-3" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/bingo/js/tv.js?v=20261203-1" defer></script>{% endblock %}
