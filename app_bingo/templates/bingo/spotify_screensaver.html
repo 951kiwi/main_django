@@ -1,5 +1,4 @@
 {% extends "bingo/base.html" %}
-{% load static %}
 {% block title %}MUSIC NOW PLAYING{% endblock %}
 {% block body_class %}music-screensaver-body{% endblock %}
 {% block content %}
@@ -38,5 +37,5 @@
 {% endblock %}
 {% block scripts %}
 <script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
-<script src="{% static 'bingo/js/spotify-screensaver.js' %}?v=20261206-1" defer></script>
+<script src="/static/bingo/js/spotify-screensaver.js?v=20261206-1" defer></script>
 {% endblock %}
