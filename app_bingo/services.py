@@ -68,9 +68,9 @@ def start_next_round():
 
 
 @transaction.atomic
-def reroll_cards():
+def reroll_cards(consume_reload=True):
     game = BingoGame.objects.select_for_update().get(pk=1)
-    if game.active_mode != "default":
+    if consume_reload and game.active_mode != "default":
         if game.reloads_remaining <= 0:
             raise ValidationError("このモードのリロード回数を使い切りました。")
         game.reloads_remaining -= 1
@@ -148,7 +148,7 @@ def state_payload(game, include_secrets=False):
         "pinball_range": game.pinball_range,
         "half_range": game.half_range,
         "pinball_candidates": pinball_candidates,
-        "reloads_remaining": game.reloads_remaining if include_secrets else None,
+        "reloads_remaining": game.reloads_remaining,
         "round_number": game.round_number,
         "is_started": game.is_started,
         "cards": cards,
