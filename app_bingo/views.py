@@ -128,15 +128,15 @@ def start_round(request):
 
 @require_POST
 def tv_reroll(request):
-    """テレビ画面用。1枚開いた後だけ次のカード配置を許可する。"""
+    """未公開なら残りリロードを消費し、公開後なら次のカードセットへ進む。"""
     game = get_game()
-    if not BingoCard.objects.filter(game=game, is_revealed=True).exists():
-        return JsonResponse({"error": "先にカードを1枚開いてください。"}, status=400)
+    has_revealed = BingoCard.objects.filter(game=game, is_revealed=True).exists()
     try:
-        reroll_cards()
+        game = reroll_cards(consume_reload=not has_revealed)
     except ValidationError as exc:
         return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
-    return JsonResponse({"ok": True})
+    return JsonResponse({"ok": True, "reloads_remaining": game.reloads_remaining,
+                         "advanced": has_revealed})
 
 
 @staff_member_required
