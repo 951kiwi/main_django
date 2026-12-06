@@ -91,72 +91,79 @@
  }
  async function boot(){
   const started=performance.now(),terminal=$("#startup-terminal"),log=$("#startup-log"),status=$("#startup-status");
-  const line=(command,result="")=>{
+  const line=(command,result="",success=false)=>{
    const el=document.createElement("div");el.className="terminal-line";
    const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="C:\\CHRISTMAX>";
    const cmd=document.createElement("span");cmd.textContent=" "+command;
-   const out=document.createElement("span");out.className="terminal-result";out.textContent=result;
+   const out=document.createElement("span");out.className="terminal-result"+(success?" terminal-success":"");out.textContent=result;
    el.append(prompt,cmd,out);log.appendChild(el);log.scrollTop=log.scrollHeight;
   };
-  terminal.classList.remove("hidden");
+  terminal.classList.remove("hidden","terminal-finish");
   terminal.classList.add("waiting");
   log.innerHTML="";
-  status.textContent="";
+  status.textContent="C:\\CHRISTMAX>";
   try{
-   // Capture the round visible when this TV page opens. Only a newer admin START
-   // command is allowed to release the black waiting screen.
    const initial=await api("/bingo/api/tv/state/");
    const initialRound=Number(initial.round_number||0);
    let data=null;
    while(!data){
-    await sleep(850);
+    await sleep(800);
     const latest=await api("/bingo/api/tv/state/");
     if(latest.is_started&&Number(latest.round_number||0)>initialRound)data=latest;
    }
    terminal.classList.remove("waiting");
-   status.textContent="ADMIN START RECEIVED - EXECUTING...";
-   const phases=[
-    "SYSTEM CHECK","DISPLAY CHECK","NETWORK CHECK","DJANGO CHECK","DATABASE CHECK",
-    "GAME CONFIG","CARD MANAGER","NUMBER MANAGER","DRAW HISTORY","INPUT DEVICE",
-    "KEYBOARD MAP","ANIMATION ENGINE","SOUND ENGINE","FIREWORKS ENGINE","LAYOUT ENGINE",
-    "FONT LOADER","ASSET LOADER","CACHE CHECK","FINAL CHECK","GAME START"
+   status.textContent="";
+   line("start christmax_bingo.exe --round "+data.round_number+" --mode "+data.mode,"[ADMIN START]",true);
+   await sleep(180);
+   // These are presentation checks: a browser cannot directly verify physical HDMI,
+   // Wi-Fi radio or speaker hardware, so report the browser-visible environment as loaded.
+   const checks=[
+    ["SOUND","Sound output interface"],
+    ["DISPLAY","Display resolution "+window.screen.width+"x"+window.screen.height],
+    ["HDMI","External display session"],
+    ["WIFI","Browser network connection"],
+    ["NETWORK","Online connection / Django API"],
+    ["PC INFO",(navigator.platform||"PC")+" / "+(navigator.userAgentData?.platform||navigator.platform||"Browser")]
    ];
-   const actions=[
-    ["echo Initializing subsystem","OK"],["dir /b","FILES FOUND"],["set STATUS=READY",""],
-    ["echo Checking module","PASS"],["call scripts\\check_module.bat","0"],["ping 127.0.0.1 -n 1","Reply: time<1ms TTL=128"],
-    ["echo Loading configuration","DONE"],["echo Verifying resources","OK"],["type config\\system.ini","[VALID]"],["echo Module completed",""]
-   ];
+   const spinner=["|","/","-","\\","|"];
+   for(const [name,detail] of checks){
+    const row=document.createElement("div");row.className="terminal-line";
+    const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="C:\\CHRISTMAX>";
+    const cmd=document.createElement("span");cmd.textContent=" Loading "+name+" ";
+    const spin=document.createElement("span");spin.className="terminal-spinner";
+    row.append(prompt,cmd,spin);log.appendChild(row);
+    for(let tick=0;tick<10;tick++){
+     spin.textContent=spinner[tick%spinner.length];
+     log.scrollTop=log.scrollHeight;
+     await sleep(50);
+    }
+    const result=document.createElement("span");result.className="terminal-result terminal-success";result.textContent=" SUCCESS  "+detail;
+    row.appendChild(result);log.scrollTop=log.scrollHeight;
+   }
+   const phases=["SYSTEM CHECK","DISPLAY CHECK","NETWORK CHECK","DJANGO CHECK","DATABASE CHECK","GAME CONFIG","CARD MANAGER","NUMBER MANAGER","DRAW HISTORY","INPUT DEVICE","KEYBOARD MAP","ANIMATION ENGINE","SOUND ENGINE","FIREWORKS ENGINE","LAYOUT ENGINE","FONT LOADER","ASSET LOADER","CACHE CHECK","FINAL CHECK","GAME START"];
+   const actions=[["echo Initializing subsystem","OK"],["dir /b","FILES FOUND"],["set STATUS=READY",""],["echo Checking module","PASS"],["call scripts\\check_module.bat","0"],["ping 127.0.0.1 -n 1","Reply: time<1ms TTL=128"],["echo Loading configuration","DONE"],["echo Verifying resources","OK"],["type config\\system.ini","[VALID]"],["echo Module completed",""]];
    const commands=[];
    for(let p=0;p<phases.length;p++){
     commands.push(["echo ===== "+phases[p]+" =====",""]);
     for(let n=0;n<9;n++){
-     const action=actions[(p*3+n)%actions.length];
-     commands.push([action[0]+" "+String(p+1).padStart(2,"0")+"-"+String(n+1).padStart(2,"0"),action[1]]);
+     const a=actions[(p*3+n)%actions.length];
+     commands.push([a[0]+" "+String(p+1).padStart(2,"0")+"-"+String(n+1).padStart(2,"0"),a[1]]);
     }
    }
-   commands.splice(68,0,
-    ["echo Connecting to Django application...",""],
-    ["curl -s http://localhost/bingo/api/tv/state/",""]
-   );
-   line("C:\\CHRISTMAX> start christmax_bingo.exe --round "+data.round_number+" --mode "+data.mode,"[ADMIN START]");
-   await sleep(120);
-   for(let i=0;i<commands.length;i++){
-    line(commands[i][0],commands[i][1]);
-    await sleep(8);
-   }
-   line("type game_state.json","[DB OK] game / cards / draw history loaded");
-   line("echo Drawn numbers: "+(data.drawn_numbers?.length||0),"");
-   line("start christmax_bingo.exe","SYSTEM READY");
-   await sleep(Math.max(0,2900-(performance.now()-started)));
+   commands.splice(68,0,["echo Connecting to Django application...",""],["curl -s /bingo/api/tv/state/",""]);
+   for(let i=0;i<commands.length;i++){line(commands[i][0],commands[i][1]);await sleep(8)}
+   line("type game_state.json","[DB OK] game / cards / draw history loaded",true);
+   line("start christmax_bingo.exe","SYSTEM READY",true);
+   await sleep(Math.max(0,3300-(performance.now()-started)));
    render(data);
-   status.textContent="C:\\CHRISTMAX> _";
+   status.textContent="C:\\CHRISTMAX>";
    terminal.classList.add("terminal-finish");await sleep(220);terminal.classList.add("hidden");
    terminal.classList.remove("waiting","terminal-finish");
    setInterval(refresh,1800);
   }catch(e){
    terminal.classList.remove("waiting");
-   line("ERROR: "+e.message,"[FAILED]");status.textContent="WAITING FOR RELOAD";
-   // Keep the screen black rather than showing an uninitialized game.
+   line("ERROR: "+e.message,"[FAILED]");
+   status.textContent="C:\\CHRISTMAX>";
    await sleep(2200);
    terminal.classList.add("waiting");
   }
