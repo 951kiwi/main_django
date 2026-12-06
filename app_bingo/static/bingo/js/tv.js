@@ -1,6 +1,6 @@
 (() => {
  const $=s=>document.querySelector(s), board=$("#number-board");
- let state=null,busy=false,pinballBusy=false,lastRoundNumber=null,roundConsoleActive=false;
+ let state=null,busy=false,pinballBusy=false;
  const digitSegments={0:"abcdef",1:"bc",2:"abged",3:"abgcd",4:"fgbc",5:"afgcd",6:"afgecd",7:"abc",8:"abcdefg",9:"abfgcd"};
  const digitMarkup=active=>'<i class="seg-digit">'+"abcdefg".split("").map(seg=>'<b class="seg '+(active.includes(seg)?seg+" on":seg)+'"></b>').join("")+'<b class="seg dp"></b></i>';
  const renderFullNumber=value=>String(value).split("").map(d=>digitMarkup(digitSegments[d]||"")).join("");
@@ -30,8 +30,6 @@
   fxctx.globalAlpha=1;if(!particles.length){cancelAnimationFrame(fxFrame);fxFrame=0;fxctx.clearRect(0,0,window.innerWidth,window.innerHeight)}
  }
  function render(d){
-  const previousRound=lastRoundNumber;
-  lastRoundNumber=Number(d.round_number||0);
   state=d;
   $("#mode-label").textContent=({default:"DEFAULT",pinball:"MODE 1 · PINBALL",half:"MODE 2 · HALF & HALF",peek:"MODE 3 · PEEK CARD",third:"MODE 4 · 1/3 GAME"})[d.mode]||d.mode;
   $("#pinball-panel").classList.toggle("hidden",d.mode!=="pinball");
@@ -74,7 +72,6 @@
   $("#last-number").textContent=d.drawn_numbers?.at(-1)??"--";
   $("#draw-count").textContent=drawn.size+" / 75";
   $("#remaining").textContent=(75-drawn.size)+" NUMBERS LEFT";
-  if(previousRound!==null&&lastRoundNumber>previousRound)showRoundStartConsole(d);
  }
  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  updateClock();setInterval(updateClock,1000);
@@ -92,44 +89,6 @@
   const now=new Date();
   el.textContent=now.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
  }
- async function showRoundStartConsole(data){
-  if(roundConsoleActive)return;
-  roundConsoleActive=true;
-  const terminal=$("#startup-terminal"),log=$("#startup-log"),status=$("#startup-status");
-  const line=(command,result="")=>{
-   const el=document.createElement("div");el.className="terminal-line";
-   const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="C:\\CHRISTMAX>";
-   const cmd=document.createElement("span");cmd.textContent=" "+command;
-   const out=document.createElement("span");out.className="terminal-result";out.textContent=result;
-   el.append(prompt,cmd,out);log.appendChild(el);log.scrollTop=log.scrollHeight;
-  };
-  const modeNames={default:"DEFAULT",pinball:"PINBALL",half:"HALF",peek:"PEEK",third:"THIRD"};
-  terminal.classList.remove("hidden","terminal-finish");
-  log.innerHTML="";
-  status.textContent="EXECUTING COMMAND...";
-  const commands=[
-   ["cls",""],
-   ["cd /d C:\\CHRISTMAX",""],
-   ["echo CHRISTMAX BINGO GAME",""],
-   ["set GAME_MODE="+(modeNames[data.mode]||String(data.mode||"DEFAULT")),"[OK]"],
-   ["set ROUND="+data.round_number,"[OK]"],
-   ["echo Checking previous game session...","[OK]"],
-   ["start christmax_bingo.exe --round "+data.round_number+" --mode "+(data.mode||"default"),""],
-   ["echo Loading game configuration...","[OK]"],
-   ["echo Assigning four bingo cards...","[OK]"],
-   ["echo Preparing number board 1-75...","[OK]"],
-   ["echo Connecting display controller...","[CONNECTED]"],
-   ["echo CHRISTMAX BINGO GAME READY","[SUCCESS]"]
-  ];
-  try{
-   for(let i=0;i<commands.length;i++){line(commands[i][0],commands[i][1]);await sleep(65)}
-   status.textContent="C:\\CHRISTMAX> _";
-   await sleep(900);
-  }finally{
-   terminal.classList.add("terminal-finish");await sleep(220);terminal.classList.add("hidden");
-   roundConsoleActive=false;
-  }
- }
  async function boot(){
   const started=performance.now(),terminal=$("#startup-terminal"),log=$("#startup-log"),status=$("#startup-status");
   const line=(command,result="")=>{
@@ -140,56 +99,66 @@
    el.append(prompt,cmd,out);log.appendChild(el);log.scrollTop=log.scrollHeight;
   };
   terminal.classList.remove("hidden");
+  terminal.classList.add("waiting");
   log.innerHTML="";
-  const phases=[
-   "SYSTEM CHECK","DISPLAY CHECK","NETWORK CHECK","DJANGO CHECK","DATABASE CHECK",
-   "GAME CONFIG","CARD MANAGER","NUMBER MANAGER","DRAW HISTORY","INPUT DEVICE",
-   "KEYBOARD MAP","ANIMATION ENGINE","SOUND ENGINE","FIREWORKS ENGINE","LAYOUT ENGINE",
-   "FONT LOADER","ASSET LOADER","CACHE CHECK","FINAL CHECK","GAME START"
-  ];
-  const actions=[
-   ["echo Initializing subsystem","OK"],["dir /b","FILES FOUND"],["set STATUS=READY",""],
-   ["echo Checking module","PASS"],["call scripts\\check_module.bat","0"],["ping 127.0.0.1 -n 1","Reply: time<1ms TTL=128"],
-   ["echo Loading configuration","DONE"],["echo Verifying resources","OK"],["type config\\system.ini","[VALID]"],["echo Module completed",""]
-  ];
-  const commands=[];
-  for(let p=0;p<phases.length;p++){
-   commands.push(["echo ===== "+phases[p]+" =====",""]);
-   for(let n=0;n<9;n++){
-    const action=actions[(p*3+n)%actions.length];
-    commands.push([action[0]+" "+String(p+1).padStart(2,"0")+"-"+String(n+1).padStart(2,"0"),action[1]]);
-   }
-  }
-  // 20 phase headers + 180 task lines = 200 command-prompt lines.
-  commands.splice(68,0,
-   ["echo Connecting to Django application...",""],
-   ["curl -s http://localhost/bingo/api/tv/state/",""]
-  );
+  status.textContent="";
   try{
-   let loaded=false;
+   // Capture the round visible when this TV page opens. Only a newer admin START
+   // command is allowed to release the black waiting screen.
+   const initial=await api("/bingo/api/tv/state/");
+   const initialRound=Number(initial.round_number||0);
+   let data=null;
+   while(!data){
+    await sleep(850);
+    const latest=await api("/bingo/api/tv/state/");
+    if(latest.is_started&&Number(latest.round_number||0)>initialRound)data=latest;
+   }
+   terminal.classList.remove("waiting");
+   status.textContent="ADMIN START RECEIVED - EXECUTING...";
+   const phases=[
+    "SYSTEM CHECK","DISPLAY CHECK","NETWORK CHECK","DJANGO CHECK","DATABASE CHECK",
+    "GAME CONFIG","CARD MANAGER","NUMBER MANAGER","DRAW HISTORY","INPUT DEVICE",
+    "KEYBOARD MAP","ANIMATION ENGINE","SOUND ENGINE","FIREWORKS ENGINE","LAYOUT ENGINE",
+    "FONT LOADER","ASSET LOADER","CACHE CHECK","FINAL CHECK","GAME START"
+   ];
+   const actions=[
+    ["echo Initializing subsystem","OK"],["dir /b","FILES FOUND"],["set STATUS=READY",""],
+    ["echo Checking module","PASS"],["call scripts\\check_module.bat","0"],["ping 127.0.0.1 -n 1","Reply: time<1ms TTL=128"],
+    ["echo Loading configuration","DONE"],["echo Verifying resources","OK"],["type config\\system.ini","[VALID]"],["echo Module completed",""]
+   ];
+   const commands=[];
+   for(let p=0;p<phases.length;p++){
+    commands.push(["echo ===== "+phases[p]+" =====",""]);
+    for(let n=0;n<9;n++){
+     const action=actions[(p*3+n)%actions.length];
+     commands.push([action[0]+" "+String(p+1).padStart(2,"0")+"-"+String(n+1).padStart(2,"0"),action[1]]);
+    }
+   }
+   commands.splice(68,0,
+    ["echo Connecting to Django application...",""],
+    ["curl -s http://localhost/bingo/api/tv/state/",""]
+   );
+   line("C:\\CHRISTMAX> start christmax_bingo.exe --round "+data.round_number+" --mode "+data.mode,"[ADMIN START]");
+   await sleep(120);
    for(let i=0;i<commands.length;i++){
     line(commands[i][0],commands[i][1]);
-    if(!loaded&&i>=69){
-     const data=await api("/bingo/api/tv/state/");
-     line("type game_state.json","[DB OK] game / cards / draw history loaded");
-     render(data);loaded=true;
-     line("echo Drawn numbers: "+(data.drawn_numbers?.length||0),"");
-    }
     await sleep(8);
    }
-   if(!loaded){
-    const data=await api("/bingo/api/tv/state/");render(data);
-    line("type game_state.json","[DB OK] game / cards / draw history loaded");
-   }
+   line("type game_state.json","[DB OK] game / cards / draw history loaded");
+   line("echo Drawn numbers: "+(data.drawn_numbers?.length||0),"");
    line("start christmax_bingo.exe","SYSTEM READY");
    await sleep(Math.max(0,2900-(performance.now()-started)));
+   render(data);
    status.textContent="C:\\CHRISTMAX> _";
    terminal.classList.add("terminal-finish");await sleep(220);terminal.classList.add("hidden");
+   terminal.classList.remove("waiting","terminal-finish");
    setInterval(refresh,1800);
   }catch(e){
-   line("ERROR: "+e.message,"[FAILED]");status.textContent="BOOT FAILED";
-   await sleep(2200);terminal.classList.add("hidden");
-   toast("初期読み込みに失敗しました。画面を再読み込みしてください");
+   terminal.classList.remove("waiting");
+   line("ERROR: "+e.message,"[FAILED]");status.textContent="WAITING FOR RELOAD";
+   // Keep the screen black rather than showing an uninitialized game.
+   await sleep(2200);
+   terminal.classList.add("waiting");
   }
  }
  async function reveal(slot){
