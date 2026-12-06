@@ -427,3 +427,25 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
 .tv-body[data-mode="peek"] .card-back .peek-number .seg-digit{
  flex:0 1 .58em;min-width:0;font-size:1em;
 }
+
+
+/* PINBALL: give the cabinet the full vertical stage; remove the history strip entirely. */
+.tv-body[data-mode="pinball"] .history-section,
+.tv-body[data-mode="pinball"] #number-board,
+.tv-body[data-mode="pinball"] .section-title{display:none!important}
+.tv-body[data-mode="pinball"] .tv-shell{gap:4px;padding:8px 24px 10px}
+.tv-body[data-mode="pinball"] .tv-header{flex:0 0 auto}
+.tv-body[data-mode="pinball"] .game-stage{flex:1 1 0;min-height:0}
+.tv-body[data-mode="pinball"] .pinball-panel{padding:3px 10px 5px;gap:3px}
+.tv-body[data-mode="pinball"] .pinball-heading{min-height:26px}
+.tv-body[data-mode="pinball"] .pinball-machine{width:min(100%,700px);flex:1 1 0;min-height:0}
+.tv-body[data-mode="pinball"] #pinball-canvas{height:100%;min-height:0;flex:1 1 0}
+.tv-body[data-mode="pinball"] .pinball-slots{flex:0 0 auto;padding:3px}
+.tv-body[data-mode="pinball"] .pinball-slot{min-height:clamp(23px,3vh,36px);font-size:clamp(10px,1vw,16px)}
+.tv-body[data-mode="pinball"] .pinball-controls{font-size:clamp(10px,.75vw,13px);line-height:1.1}
+.tv-body[data-mode="pinball"] .last-draw{min-height:36px;height:36px;padding:2px 14px}
+@media(max-height:850px){
+ .tv-body[data-mode="pinball"] .tv-shell{padding:5px 14px 6px}
+ .tv-body[data-mode="pinball"] .pinball-heading{min-height:22px}
+ .tv-body[data-mode="pinball"] .last-draw{min-height:30px;height:30px}
+}
