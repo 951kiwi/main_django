@@ -1,59 +1,98 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const clock = $("music-clock");
   const track = $("music-track");
   const artist = $("music-artist");
-  const album = $("music-album");
   const state = $("music-state");
   const message = $("music-message");
   const art = $("music-art");
   const placeholder = $("music-art-placeholder");
   const open = $("music-open");
-  const updated = $("music-updated");
   const authStatus = $("spotify-auth-status");
   const connectLink = $("spotify-connect");
+  const time = $("music-time");
+  const progressFill = $("music-progress-fill");
   const endpoint = window.SPOTIFY_NOW_PLAYING_URL;
+  let currentTrack = null;
+  let progressMs = 0;
+  let durationMs = 0;
+  let lastProgressAt = 0;
+  let isPlaying = false;
 
-  function setAuthStatus(connected, detail) {
+  function setAuthStatus(connected) {
     if (!authStatus) return;
-    authStatus.textContent = connected ? "Spotify 認証済み" : "Spotify 未認証";
+    authStatus.textContent = connected ? "SPOTIFY 接続中" : "SPOTIFY 未認証";
     authStatus.classList.toggle("is-connected", connected);
     authStatus.classList.toggle("is-disconnected", !connected);
-    if (connectLink) connectLink.textContent = connected ? "Spotifyを再認証" : "Spotifyを接続";
-    if (detail && message) message.textContent = detail;
+    if (connectLink) connectLink.textContent = connected ? "再認証" : "Spotifyを接続";
   }
-  function tickClock() {
-    if (clock) clock.textContent = new Intl.DateTimeFormat("ja-JP", {hour:"2-digit", minute:"2-digit", second:"2-digit"}).format(new Date());
+  function formatTime(ms) {
+    const seconds = Math.max(0, Math.floor(ms / 1000));
+    return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  }
+  function setMarquee(id, value) {
+    const wrap = $(id);
+    if (!wrap) return;
+    const span = wrap.querySelector("span");
+    span.textContent = value || "";
+    wrap.classList.remove("is-overflowing");
+    span.style.removeProperty("--marquee-distance");
+    span.style.removeProperty("--marquee-duration");
+    requestAnimationFrame(() => {
+      const distance = span.scrollWidth - wrap.clientWidth;
+      if (distance > 2) {
+        span.style.setProperty("--marquee-distance", "-" + distance + "px");
+        span.style.setProperty("--marquee-duration", Math.max(5, Math.min(14, distance / 12)) + "s");
+        wrap.classList.add("is-overflowing");
+      }
+    });
+  }
+  function renderProgress() {
+    const current = isPlaying ? Math.min(progressMs + (Date.now() - lastProgressAt), durationMs) : progressMs;
+    if (time) time.textContent = formatTime(current) + " / " + formatTime(durationMs);
+    if (progressFill) progressFill.style.width = (durationMs > 0 ? Math.min(100, current / durationMs * 100) : 0) + "%";
   }
   function showIdle(text) {
+    currentTrack = null;
+    isPlaying = false;
     state.textContent = "NOT PLAYING";
-    track.textContent = "現在再生中の曲はありません";
-    artist.textContent = "Windows PCのSpotifyで音楽を再生してください";
-    album.textContent = "";
-    message.textContent = text || "再生を検知すると自動で表示します";
+    setMarquee("music-track-wrap", "現在再生中の曲はありません");
+    setMarquee("music-artist-wrap", "Spotifyで音楽を再生してください");
+    progressMs = 0;
+    durationMs = 0;
+    renderProgress();
     art.hidden = true;
     placeholder.hidden = false;
     open.href = "https://open.spotify.com/";
+    if (message) message.textContent = text || "";
   }
   async function refresh() {
     try {
       const response = await fetch(endpoint, {cache:"no-store", credentials:"same-origin"});
+      if (!response.ok) throw new Error("HTTP " + response.status);
       const data = await response.json();
+      setAuthStatus(!!data.connected);
       if (!data.connected) {
-        setAuthStatus(false);
-        showIdle(data.error || "Spotify未認証です。Spotifyを接続してください。");
+        showIdle(data.error || "Spotifyを接続してください");
         return;
       }
-      setAuthStatus(true);
       if (!data.playing || !data.track) {
-        showIdle("Spotifyは認証済みです。Windows PCで再生を開始してください。");
+        showIdle("再生待機中");
+        state.textContent = "PAUSED";
         return;
+      }
+      const key = data.track + "|" + data.artist + "|" + data.url;
+      if (key !== currentTrack) {
+        currentTrack = key;
+        setMarquee("music-track-wrap", data.track);
+        setMarquee("music-artist-wrap", data.artist || "アーティスト情報なし");
       }
       state.textContent = "NOW PLAYING";
-      track.textContent = data.track;
-      artist.textContent = data.artist || "アーティスト情報なし";
-      album.textContent = data.album || "";
-      message.textContent = "Windows PCのSpotifyと連動中";
+      progressMs = Number(data.progress_ms || 0);
+      durationMs = Number(data.duration_ms || 0);
+      lastProgressAt = Date.now();
+      isPlaying = true;
+      renderProgress();
+      message.textContent = "";
       if (data.image) {
         if (art.src !== data.image) art.src = data.image;
         art.hidden = false;
@@ -63,13 +102,19 @@
         placeholder.hidden = false;
       }
       open.href = data.url || "https://open.spotify.com/";
-      if (updated) updated.textContent = "自動更新 10秒";
-    } catch (_) {
-      message.textContent = "Spotifyとの通信に失敗しました。接続を確認してください。";
+    } catch (error) {
+      if (message) message.textContent = "Spotify情報を取得できません";
+      console.error("Spotify now-playing error:", error);
     }
   }
-  tickClock();
   refresh();
-  window.setInterval(tickClock, 1000);
   window.setInterval(refresh, 10000);
+  window.setInterval(renderProgress, 250);
+  window.addEventListener("resize", () => {
+    if (currentTrack) {
+      const parts = currentTrack.split("|");
+      setMarquee("music-track-wrap", parts[0]);
+      setMarquee("music-artist-wrap", parts[1]);
+    }
+  });
 })();
