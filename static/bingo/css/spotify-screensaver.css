@@ -1,0 +1,18 @@
+/* Standalone Spotify now-playing display */
+.music-screensaver-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 18% 48%,#182d3c 0,#0b121b 48%,#070b11 100%);color:#f4f7fa;font-family:Arial,"Noto Sans JP",sans-serif;overflow:hidden}
+.music-screen{min-height:100vh;box-sizing:border-box;padding:34px 5vw 24px;display:flex;flex-direction:column}
+.music-topbar,.music-footer{display:flex;align-items:center;justify-content:space-between;color:#a8b5c0;letter-spacing:.14em;font-size:14px}
+.music-brand{font-size:18px;font-weight:800;color:#f5f7fa}.music-brand span{font-weight:400;color:#9aa9b5}
+.music-topbar-right{display:flex;align-items:center;gap:28px}.spotify-auth-status{display:inline-flex;align-items:center;padding:9px 15px;border-radius:20px;font-size:13px;font-weight:700;letter-spacing:.04em}.spotify-auth-status.is-connected{background:#123d2a;color:#1ed760;border:1px solid #1ed76066}.spotify-auth-status.is-disconnected{background:#432126;color:#ff9b9b;border:1px solid #ff777766}\n#music-clock{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.music-content{width:min(1380px,100%);margin:auto;display:grid;grid-template-columns:minmax(300px, min(38vw,520px)) 1fr;gap:clamp(42px,7vw,110px);align-items:center}
+.music-art-wrap{width:100%;aspect-ratio:1;display:grid;place-items:center}
+.music-art{display:block;width:100%;height:100%;object-fit:contain;border-radius:8px;box-shadow:0 28px 90px #0009}
+.music-art-placeholder{width:100%;height:100%;display:grid;place-items:center;border:1px solid #ffffff18;border-radius:8px;background:linear-gradient(145deg,#263b4b,#111c29);font-size:clamp(100px,18vw,220px);color:#8294a4}
+.music-info{min-width:0}.music-eyebrow{color:#1ed760;font-size:15px;font-weight:800;letter-spacing:.22em;margin-bottom:24px}
+.music-info h1{font-size:clamp(38px,5vw,76px);line-height:1.12;letter-spacing:-.035em;margin:0 0 20px;overflow-wrap:anywhere}
+.music-info>p{font-size:clamp(22px,2.5vw,34px);color:#d1d9df;margin:0 0 12px}.music-info .music-album{font-size:18px;color:#8999a6}
+.spotify-attribution{display:inline-block;margin-top:24px;color:#1ed760;text-decoration:none;font-weight:700;font-size:17px}
+.music-message{margin-top:34px;color:#8293a1;font-size:15px}
+.spotify-connect{display:inline-block;margin-top:18px;background:#1ed760;color:#07130b;text-decoration:none;font-weight:800;padding:14px 24px;border-radius:28px}
+.music-footer{font-size:11px}.music-footer span:first-child{color:#8293a1}
+@media(max-width:760px){.music-screen{padding:22px 6vw 18px}.music-content{grid-template-columns:1fr;gap:24px;width:min(440px,100%);padding:32px 0}.music-art-wrap{width:min(62vw,280px);margin:auto}.music-info{text-align:center}.music-eyebrow{margin-bottom:14px}.music-info h1{font-size:34px}.music-info>p{font-size:20px}}
