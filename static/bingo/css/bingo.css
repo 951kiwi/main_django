@@ -1,0 +1,276 @@
+:root{color-scheme:dark;--bg:#0b1220;--panel:#141f31;--line:#293950;--muted:#91a1b8;--gold:#f6c65b;--blue:#56a6ff;--green:#35c58b;--red:#ef6475}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f7fb;font-family:Inter,"Noto Sans JP",system-ui,sans-serif}button,input,select{font:inherit}.tv-shell{max-width:1500px;margin:auto;padding:24px 3vw 40px}.tv-header,.admin-header{display:flex;justify-content:space-between;align-items:center}.brand{font-size:clamp(28px,4vw,52px);font-weight:950;letter-spacing:.1em}.brand span{color:var(--gold)}.mode-pill,.private-tag{border:1px solid #3a536e;border-radius:30px;padding:8px 14px;color:#9fcaff;font-size:12px;letter-spacing:.12em}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,2vw,28px);margin:30px auto 18px;max-width:1100px;perspective:1400px}.playing-card{aspect-ratio:5/7;min-width:0;cursor:pointer;outline:none;perspective:1000px;animation:card-arrive .75s cubic-bezier(.2,.8,.2,1) both}.playing-card:nth-child(2){animation-delay:.08s}.playing-card:nth-child(3){animation-delay:.16s}.playing-card:nth-child(4){animation-delay:.24s}.card-inner{height:100%;width:100%;position:relative;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.2,.7,.2,1)}.playing-card.revealed .card-inner{transform:rotateY(180deg)}.card-back,.card-front{position:absolute;inset:0;border-radius:18px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 18px 45px #0008}.card-back{background:repeating-linear-gradient(45deg,#152e4d 0 8px,#1b3d62 8px 16px);border:7px solid #e6eaf0;outline:2px solid #8aa0b9;outline-offset:-13px;color:white}.card-index{font-size:clamp(30px,5vw,64px);font-weight:900}.card-pattern{font-size:clamp(35px,6vw,80px);color:var(--gold)}.card-back small,.card-front small{letter-spacing:.22em;font-size:clamp(8px,1vw,12px)}.card-front{transform:rotateY(180deg);background:#f8fafc;color:#152238;border:7px solid white}.card-front .suit{position:absolute;top:7%;left:9%;font-size:clamp(20px,3vw,38px);color:#d64250}.card-number{font-size:clamp(48px,9vw,120px);font-weight:950;line-height:1}.card-front small{color:#68768a;margin-top:8px}.playing-card:focus-visible{filter:drop-shadow(0 0 12px var(--gold))}.playing-card.revealed .card-front{animation:card-drop .5s ease}.keyboard-hint{text-align:center;color:var(--muted);font-size:14px}.keyboard-hint b{display:inline-grid;place-items:center;border:1px solid #60748d;border-radius:5px;min-width:26px;padding:4px;margin:0 3px;color:white}.last-draw{display:flex;align-items:center;justify-content:center;gap:22px;margin:22px auto;padding:14px 20px;background:linear-gradient(100deg,#14243a,#1c304b);border:1px solid var(--line);border-radius:14px;max-width:600px}.last-draw small,.last-draw span{color:var(--muted);font-size:12px;letter-spacing:.1em}.last-draw strong{font-size:clamp(32px,5vw,54px);color:var(--gold);font-weight:950}.history-section{margin-top:28px}.section-title{display:flex;justify-content:space-between;align-items:center;font-weight:800;letter-spacing:.1em;margin-bottom:12px}.section-title span{font-size:11px;color:var(--muted);font-weight:500}.number-board{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:6px}.number-cell{display:grid;place-items:center;aspect-ratio:1;background:#1a293d;border:1px solid #293b53;border-radius:7px;color:#8192aa;font-weight:700;font-variant-numeric:tabular-nums;font-size:clamp(10px,1.5vw,18px)}.number-cell.drawn{background:#146b50;border-color:#2bb786;color:white;box-shadow:0 0 12px #1b9c6c55}.number-cell.disabled{opacity:.18}.hidden{display:none!important}.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);padding:12px 20px;border-radius:10px;background:#263a54;color:white;opacity:0;pointer-events:none;transition:.2s;z-index:20}.toast.show{opacity:1;transform:translate(-50%,0)}.pinball-panel,.half-panel{max-width:1000px;margin:22px auto;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:16px}.pinball-panel>div{display:flex;justify-content:space-between}.pinball-panel strong{font-size:24px;color:var(--gold)}#pinball-canvas{display:block;width:100%;height:auto;margin:10px 0;background:#08101d;border-radius:10px}.pinball-result{text-align:center;display:block}.half-panel{display:flex;gap:14px}.half-choice{flex:1;text-align:center;padding:24px;border:1px solid #47617f;border-radius:12px;font-size:clamp(24px,4vw,40px);font-weight:900;cursor:pointer}.half-choice.selected{background:#195b50;border-color:var(--green)}@keyframes card-arrive{0%{opacity:0;transform:translateY(-90px) rotateX(35deg) scale(.85)}65%{opacity:1;transform:translateY(12px) rotateX(-5deg)}100%{transform:translateY(0) rotateX(0)}}@keyframes card-drop{0%{transform:rotateY(180deg) translateY(-12px)}100%{transform:rotateY(180deg) translateY(0)}}
+.admin-shell{max-width:1450px;margin:auto;padding:28px 3vw 60px}.admin-header h1{margin:4px 0 20px;font-size:clamp(25px,3vw,38px)}.eyebrow{color:var(--blue);font-size:11px;letter-spacing:.2em;font-weight:800}.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.stat,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.stat small{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:32px;margin-top:5px;font-variant-numeric:tabular-nums}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel h2{margin:0 0 16px;font-size:18px}.panel h2 small{color:var(--muted);font-size:12px}.panel label{display:block;margin:12px 0;color:var(--muted);font-size:13px}.panel select,.number-tools input{display:block;width:100%;margin-top:6px;padding:11px 12px;background:#0c1625;border:1px solid #34465f;border-radius:8px;color:white}.button-row{display:flex;gap:9px;margin-top:12px}.action-button{border:0;border-radius:8px;padding:11px 15px;background:#2868a9;color:white;font-weight:800;cursor:pointer;text-decoration:none;text-align:center}.action-button.accent{background:#167b5b}.action-button.secondary{background:#34465f}.action-button.danger{background:#9e394a}.action-button:disabled{opacity:.45;cursor:not-allowed}.help{color:var(--muted);font-size:12px;line-height:1.6}.admin-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.admin-card{background:#0d1929;border:1px solid #34465f;border-radius:10px;padding:12px;text-align:center}.admin-card strong{display:block;font-size:28px;color:var(--gold)}.admin-card small{color:var(--muted)}.subheading{margin-top:24px!important}.admin-history{display:flex;flex-wrap:wrap;gap:7px;color:var(--muted);font-size:13px}.history-chip{background:#155c49;padding:7px 10px;border-radius:7px;color:white}.wide{grid-column:1/-1}.number-tools{display:flex;align-items:center;gap:10px;margin-bottom:14px}.number-tools input{max-width:130px;margin:0}.admin-number-board{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:6px}.admin-number{border:1px solid #354760;background:#0e1a2a;color:white;border-radius:6px;padding:9px 2px;cursor:pointer;font-weight:700}.admin-number.drawn{background:#145b48;border-color:#228d6a}.admin-number.off{opacity:.25;text-decoration:line-through}.admin-number:disabled{cursor:not-allowed;opacity:.6}.private-tag{font-size:10px;margin-left:8px;padding:4px 8px;color:#ffd982;border-color:#8c713d}.admin-toast{z-index:30}
+@media(max-width:700px){.tv-shell,.admin-shell{padding:16px}.cards{gap:7px;margin:18px auto}.card-back,.card-front{border-radius:10px;border-width:4px}.card-number{font-size:clamp(32px,10vw,70px)}.number-board,.admin-number-board{grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.admin-grid{grid-template-columns:1fr}.stats-grid{grid-template-columns:repeat(2,1fr)}.wide{grid-column:auto}.button-row{flex-wrap:wrap}.button-row>*{flex:1}.number-tools{flex-wrap:wrap}.half-panel{padding:10px}.last-draw{gap:10px}.section-title{font-size:13px}}
+.peek-number{display:block;position:absolute;top:24%;font-family:"Courier New",monospace;font-size:clamp(42px,8vw,100px);font-weight:900;line-height:1;color:#a8ffcf;text-shadow:0 0 8px #27e68b,0 0 18px #27e68b;clip-path:inset(0 0 52% 0);height:1.05em;overflow:hidden}.peek-number:empty{display:none}.card-back:has(.peek-number:not(:empty)) .card-index,.card-back:has(.peek-number:not(:empty)) .card-pattern{opacity:.18}
+.half-panel{align-items:center;justify-content:center;gap:20px}.half-panel strong{font-size:clamp(30px,5vw,54px);color:var(--gold)}.half-panel span{color:var(--muted);font-size:13px}
+.peek-number{display:flex;position:absolute;top:22%;left:0;right:0;justify-content:center;gap:.09em;height:1.05em;overflow:hidden;clip-path:inset(0 0 50% 0);font-size:clamp(48px,8vw,104px);filter:drop-shadow(0 0 7px #27e68b)}.peek-number:empty{display:none}.seg-digit{position:relative;display:inline-block;width:.58em;height:1em}.seg{position:absolute;display:block;background:#193d30;opacity:.35;border-radius:9px}.seg.on{background:#a8ffcf;opacity:1;box-shadow:0 0 5px #27e68b,0 0 12px #27e68b}.seg.a,.seg.g,.seg.d{width:62%;height:8%;left:19%;transform:skew(-18deg)}.seg.a{top:4%}.seg.g{top:46%}.seg.d{bottom:4%}.seg.f,.seg.b,.seg.e,.seg.c{width:9%;height:39%}.seg.f{left:8%;top:8%;transform:skewY(-18deg)}.seg.b{right:8%;top:8%;transform:skewY(18deg)}.seg.e{left:8%;bottom:8%;transform:skewY(18deg)}.seg.c{right:8%;bottom:8%;transform:skewY(-18deg)}
+
+.playing-card.revealed{animation:card-reveal-flight .72s cubic-bezier(.2,.8,.2,1)}@keyframes card-reveal-flight{0%{transform:translateY(0) scale(1)}28%{transform:translateY(-34px) scale(1.035)}58%{transform:translateY(8px) scale(.99)}78%{transform:translateY(-5px)}100%{transform:translateY(0) scale(1)}}
+.seg.dp{right:-2%;bottom:3%;width:9%;height:8%;border-radius:50%}.card-number{display:inline-flex;align-items:center;gap:.04em;white-space:nowrap}.card-number .seg-digit{font-size:1em}
+/* TV操作・ピンボール番号の視認性 */
+.playing-card.locked{opacity:.42;filter:saturate(.45);cursor:not-allowed}
+.card-number .seg{background:#9aa8b8;opacity:.22}
+.card-number .seg.on{background:#102b49;opacity:1;box-shadow:0 0 0 1px #102b49}
+.card-number .seg-digit{width:.62em;height:1em}
+.pinball-slots{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:7px;margin:12px 0 4px}
+.pinball-slot{display:grid;place-items:center;min-height:48px;border:2px solid #6783a5;border-radius:8px;background:linear-gradient(180deg,#263e5d,#14263d);color:#fff;font-size:clamp(17px,2vw,27px);font-weight:950;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000;box-shadow:inset 0 1px 0 #ffffff22,0 3px 0 #091321}
+@media(max-width:700px){.pinball-slots{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.pinball-slot{min-height:42px}}
+
+/* TV controls and MODE 4 candidate display */
+.tv-next-row{display:flex;justify-content:center;margin:12px auto 22px}
+.tv-next-row .action-button{min-width:260px;padding:14px 22px;font-size:16px}
+.candidate-numbers{display:block;min-height:1.5em;margin:8px 4px 2px;color:#ffe28a;font-size:clamp(10px,1.45vw,17px);font-weight:900;letter-spacing:.04em;text-align:center;text-shadow:0 1px 3px #000}
+.candidate-numbers:empty{display:none}
+.card-back .candidate-numbers:not(:empty)~.card-pattern{font-size:clamp(22px,3vw,38px);margin-top:3px}
+
+/* Candidate hints for MODE 3 / MODE 4 */
+.candidate-numbers{max-width:100%;line-height:1.55;overflow-wrap:anywhere}
+.tv-next-row .action-button{cursor:pointer}
+
+
+/* 1080p TV layout: keep the whole game visible without page scrolling. */
+html,body.tv-body{width:100%;height:100%;min-height:0;margin:0;overflow:hidden}
+.tv-body{height:100vh;height:100dvh;overscroll-behavior:none}
+.tv-shell{width:100%;height:100%;max-width:none;margin:0 auto;padding:clamp(10px,1.35vh,18px) clamp(18px,2vw,36px);display:flex;flex-direction:column;gap:clamp(5px,.8vh,10px);overflow:hidden}
+.tv-header{flex:0 0 auto;min-height:5.5vh}
+.brand{font-size:clamp(27px,3.2vw,48px)}
+.cards{flex:0 0 auto;height:clamp(190px,27vh,300px);width:min(100%,1120px);margin:0 auto;gap:clamp(12px,2vw,28px);perspective:1600px}
+.playing-card{height:100%;aspect-ratio:auto}
+.card-back,.card-front{border-radius:clamp(10px,1.2vw,18px)}
+.card-number{font-size:clamp(45px,6.5vw,104px)}
+.tv-next-row{flex:0 0 auto;margin:0 auto}
+.tv-next-row .action-button{padding:clamp(7px,1vh,12px) 20px}
+.keyboard-hint{flex:0 0 auto;font-size:clamp(11px,1vw,14px)}
+.last-draw{flex:0 0 auto;margin:0 auto;padding:clamp(6px,.9vh,12px) 18px;min-height:6vh}
+.history-section{flex:1 1 auto;min-height:0;margin-top:0;display:flex;flex-direction:column}
+.section-title{flex:0 0 auto;margin:0 0 6px}
+.number-board{flex:1 1 auto;min-height:0;grid-template-rows:repeat(5,minmax(0,1fr));gap:clamp(3px,.45vw,7px)}
+.number-cell{min-height:0;aspect-ratio:auto;font-size:clamp(12px,1.35vw,19px);border-radius:5px}
+.pinball-panel{flex:0 0 auto;width:min(100%,1050px);margin:0 auto;padding:clamp(8px,1vh,14px)}
+#pinball-canvas{height:clamp(95px,13vh,145px);width:100%;object-fit:fill;margin:5px 0}
+.pinball-slots{gap:4px;margin:6px 0}
+.pinball-slot{min-height:clamp(25px,3.4vh,38px);font-size:clamp(13px,1.5vw,20px)}
+.pinball-panel>div{align-items:center}
+.pinball-panel strong{font-size:clamp(18px,2vw,24px)}
+.half-panel{flex:0 0 auto;margin:0 auto;padding:clamp(8px,1vh,14px)}
+.toast{bottom:3vh}
+#fireworks-layer{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}
+.playing-card.revealed .card-inner{animation:card-page-flip 1.05s cubic-bezier(.2,.78,.22,1) both}
+.playing-card.revealed{animation:card-lift-and-settle 1.05s cubic-bezier(.2,.78,.22,1) both}
+@keyframes card-page-flip{
+  0%{transform:translateY(0) rotateY(0) rotateZ(0) scale(1)}
+  18%{transform:translateY(-28px) rotateY(12deg) rotateZ(-2deg) scale(1.035)}
+  48%{transform:translateY(-18px) rotateY(105deg) rotateZ(1deg) scale(1.055)}
+  78%{transform:translateY(3px) rotateY(190deg) rotateZ(0) scale(1.015)}
+  100%{transform:translateY(0) rotateY(180deg) rotateZ(0) scale(1)}
+}
+@keyframes card-lift-and-settle{
+  0%,100%{filter:drop-shadow(0 0 0 transparent)}
+  25%{filter:drop-shadow(0 16px 22px #0009)}
+  75%{filter:drop-shadow(0 7px 12px #0006)}
+}
+@media(max-height:850px){
+ .tv-shell{gap:4px;padding-top:7px;padding-bottom:7px}
+ .cards{height:24vh}
+ .last-draw{min-height:5vh}
+ .pinball-panel{padding:5px}
+ #pinball-canvas{height:10vh}
+ .pinball-slot{min-height:22px}
+}
+@media(max-width:900px){
+ .tv-shell{padding-left:12px;padding-right:12px}
+ .cards{gap:8px;height:24vh}
+ .card-back,.card-front{border-width:4px}
+ .candidate-numbers{font-size:clamp(8px,1.4vw,13px)}
+}
+
+
+/* Boot console reports the actual API/database state load. */
+.startup-terminal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:#03070d;padding:20px;opacity:1;transition:opacity .28s ease}
+.startup-terminal.hidden{display:none!important}
+.terminal-window{width:min(760px,94vw);min-height:390px;padding:24px 28px;border:1px solid #24533f;border-radius:12px;background:linear-gradient(145deg,#07140f,#050b10 70%);box-shadow:0 0 55px #00ff8a18,inset 0 0 35px #00ff8a08;color:#b5ffd4;font-family:Consolas,"Courier New",monospace}
+.terminal-top{display:flex;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid #1c4935;color:#74b995;font-size:12px;letter-spacing:.12em}
+.terminal-lights{color:#4ee58d;white-space:nowrap}
+.terminal-brand{margin-top:34px;font-size:clamp(42px,8vw,72px);font-weight:1000;letter-spacing:.12em;color:#eafff2;text-shadow:0 0 22px #3cff9b55}
+.terminal-brand b{color:#57e99b}
+.terminal-subtitle{margin:2px 0 24px;color:#5ba982;font-size:12px;letter-spacing:.16em}
+.terminal-log{min-height:126px;display:flex;flex-direction:column;gap:9px;font-size:clamp(11px,1.5vw,14px)}
+.terminal-line{display:flex;gap:9px;align-items:center;flex-wrap:wrap;color:#b5ffd4}
+.terminal-status{margin-top:20px;padding-top:12px;border-top:1px solid #1c4935;color:#8cffba;font-size:12px;letter-spacing:.2em}
+.terminal-status:after{content:"";display:inline-block;width:7px;height:14px;margin-left:8px;vertical-align:middle;background:#65ffa8;animation:terminal-cursor .7s steps(2) infinite}
+@keyframes terminal-cursor{50%{opacity:0}}
+.terminal-finish{opacity:0;pointer-events:none}
+body.is-opening:before{content:"";position:fixed;inset:0;z-index:55;background:radial-gradient(ellipse at center,#15233c 0%,#050912 72%);animation:opening-vignette 1.65s ease both}
+.playing-card.opening{z-index:60;perspective:1800px;filter:drop-shadow(0 0 18px #f6c65b99);transform-origin:center center;animation:opening-rumble .12s linear infinite}
+.playing-card.opening .card-inner{transition:none;transform:rotateY(0deg)!important}
+.playing-card.opening .card-back{box-shadow:0 0 45px #f6c65b55,0 0 120px #f6c65b33,inset 0 0 35px #ffffff22}
+.playing-card.opening-zoom{filter:drop-shadow(0 0 45px #f6c65bcc)}
+.playing-card.opening-zoom .card-index{font-size:clamp(70px,16vw,190px)}
+.playing-card.opening-zoom .card-pattern{font-size:clamp(80px,18vw,220px)}
+.playing-card.opening-zoom .card-back small{font-size:clamp(16px,2.5vw,28px)}
+@keyframes opening-rumble{0%{margin-left:-2px}25%{margin-left:2px}50%{margin-left:-1px}75%{margin-left:1px}100%{margin-left:0}}
+@keyframes opening-vignette{0%{opacity:0}35%{opacity:.92}100%{opacity:.86}}
+@media(prefers-reduced-motion:reduce){.playing-card.opening{animation:none}.startup-terminal *{animation:none!important}}
+
+
+/* CHRISTMAX title, live clock, and plain command-prompt startup screen */
+.tv-header-right{display:flex;align-items:center;gap:clamp(10px,2vw,24px)}
+.tv-clock{font-family:Consolas,"Courier New",monospace;font-size:clamp(18px,2.2vw,30px);font-weight:700;letter-spacing:.08em;color:#f4f7fb;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tv-header .brand{font-size:clamp(23px,3vw,44px);letter-spacing:.055em}
+.startup-terminal{background:#000;padding:0;place-items:stretch;opacity:1}
+.terminal-window{width:100%;height:100%;min-height:0;max-width:none;padding:18px 22px;border:0;border-radius:0;background:#050505;box-shadow:none;color:#eee;font:clamp(12px,1.15vw,16px)/1.55 Consolas,"Courier New",monospace;display:flex;flex-direction:column}
+.terminal-top{justify-content:flex-start;gap:24px;padding:0 0 10px;border:0;color:#ddd;font-size:inherit;letter-spacing:0}
+.terminal-subtitle{margin:4px 0 12px;color:#ddd;font-size:inherit;letter-spacing:0}
+.terminal-log{min-height:0;flex:1;gap:2px;overflow:hidden;font-size:inherit}
+.terminal-line{display:flex;gap:0;align-items:baseline;flex-wrap:nowrap;color:#eee;white-space:pre-wrap}
+.terminal-prompt{color:#ddd;white-space:nowrap}
+.terminal-result{margin-left:14px;color:#bcbcbc}
+.terminal-status{margin-top:8px;padding-top:8px;border:0;color:#ddd;font-size:inherit;letter-spacing:0}
+.terminal-status:after{width:8px;height:16px;background:#ddd}
+.terminal-finish{opacity:0;pointer-events:none}
+@media(max-width:700px){.tv-header-right{gap:8px}.tv-clock{font-size:15px}.tv-header .brand{font-size:clamp(17px,4vw,26px)}}
+
+
+/* Hide candidate hints when they exceed the space available inside a card. */
+.candidate-numbers{max-height:2.6em;min-height:0;line-height:1.3;overflow:hidden}
+.candidate-numbers.is-overflowing{visibility:hidden}
+
+
+/* Keep the original card's grid space while the zooming card is portaled to the viewport. */
+.playing-card-placeholder{visibility:hidden;pointer-events:none;min-width:0;aspect-ratio:5/7}
+
+
+/* TV stays black until the administrator starts the first round. */
+.startup-terminal.waiting .terminal-window>*{visibility:hidden}
+.startup-terminal.waiting{background:#000}
+.startup-terminal.waiting .terminal-window{background:#000}
+
+
+/* Command prompt idle state and component startup diagnostics. */
+.startup-terminal.waiting .terminal-window>*{visibility:visible}
+.startup-terminal.waiting .terminal-window{background:#050505;color:#e8e8e8}
+.startup-terminal.waiting .terminal-top{color:#d5d5d5;border:0;padding-bottom:12px}
+.startup-terminal.waiting .terminal-subtitle{display:none}
+.startup-terminal.waiting .terminal-log{display:none}
+.startup-terminal.waiting .terminal-status{display:block;visibility:visible;margin-top:0;padding:0;border:0;color:#e8e8e8;letter-spacing:0}
+.startup-terminal.waiting .terminal-status:after{width:9px;height:17px;margin-left:5px;background:#e8e8e8;animation:terminal-cursor 1s steps(2,end) infinite}
+.terminal-success{color:#36e36f!important;font-weight:700}
+.terminal-spinner{display:inline-block;min-width:1em;color:#e8e8e8;font-weight:700}
+.terminal-line{min-height:1.45em}
+
+
+/* Special atmosphere for every non-default game mode. */
+.tv-body[data-mode="default"]{background:#0b1220}
+.tv-body[data-mode="pinball"]{background:radial-gradient(ellipse at 50% 0%,#46306f 0%,#17152f 48%,#080d1b 100%)}
+.tv-body[data-mode="pinball"] .mode-pill{color:#ffe39a;border-color:#b88a43;background:#4a2d5b88;box-shadow:0 0 18px #d69cff44}
+.tv-body[data-mode="pinball"] .brand span{color:#e6b9ff}
+.tv-body[data-mode="half"]{background:radial-gradient(ellipse at 50% 0%,#145d53 0%,#102d36 48%,#07131d 100%)}
+.tv-body[data-mode="half"] .mode-pill{color:#a7ffe0;border-color:#3bc59b;background:#0e574b88;box-shadow:0 0 18px #35c58b44}
+.tv-body[data-mode="half"] .brand span{color:#8cf3c9}
+.tv-body[data-mode="peek"]{background:radial-gradient(ellipse at 50% 0%,#07516b 0%,#102a43 48%,#070d1b 100%)}
+.tv-body[data-mode="peek"] .mode-pill{color:#9af5ff;border-color:#35b9d5;background:#073e5c99;box-shadow:0 0 20px #2edcff55}
+.tv-body[data-mode="peek"] .brand span{color:#75eaff}
+.tv-body[data-mode="third"]{background:radial-gradient(ellipse at 50% 0%,#71314f 0%,#32203e 48%,#100d20 100%)}
+.tv-body[data-mode="third"] .mode-pill{color:#ffd1ed;border-color:#dc72ae;background:#5a214d99;box-shadow:0 0 20px #ff80c655}
+.tv-body[data-mode="third"] .brand span{color:#ff9bd7}
+.tv-body[data-mode]:not([data-mode="default"]) .cards{filter:drop-shadow(0 12px 28px #0008)}
+.tv-body[data-mode]:not([data-mode="default"]) .last-draw{box-shadow:0 0 28px #ffffff12}
+
+/* Reveal zooms the complete TV scene; the card stays in its original grid position. */
+.tv-shell{transform:scale(1);transform-origin:50% 50%;transition:transform 1.65s cubic-bezier(.12,.72,.18,1)}
+.tv-shell.scene-zoom{transform:scale(1.065)}
+body.is-opening:before{z-index:1;background:radial-gradient(ellipse at center,#26385b 0%,#070b16 82%);animation:opening-vignette 1.65s ease both}
+.tv-shell.scene-zoom{position:relative;z-index:2}
+.playing-card.opening{position:relative;z-index:3;filter:drop-shadow(0 0 24px #f6c65bcc);animation:opening-rumble .12s linear infinite}
+.playing-card.opening .card-inner{transition:none}
+.playing-card.opening .card-back{box-shadow:0 0 45px #f6c65b66,0 0 100px #f6c65b33,inset 0 0 35px #ffffff22}
+.history-section{flex:0 0 auto;max-height:20vh}
+.number-board{height:15vh;flex:0 0 15vh}
+.number-cell{font-size:clamp(10px,1.05vw,15px)}
+@media(max-height:850px){.history-section{max-height:18vh}.number-board{height:13vh;flex-basis:13vh}}
+@media(prefers-reduced-motion:reduce){.tv-shell{transition:none}.tv-shell.scene-zoom{transform:none}}
+
+
+/* 1920x1080 full-screen composition: history is anchored to the bottom edge. */
+html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidden}
+.tv-body{width:100vw;height:100vh;height:100dvh}
+.tv-shell{
+ width:100%;height:100%;max-width:none;margin:0;padding:16px 34px 18px;
+ display:grid;grid-template-columns:minmax(0,1fr);
+ grid-template-rows:auto minmax(0,1fr) auto auto auto minmax(168px,19vh);
+ gap:8px;overflow:hidden;
+}
+.tv-header{min-height:0;height:auto;align-items:center}
+.brand-block{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.tv-header .brand{font-size:clamp(28px,2.55vw,49px);line-height:1.05;letter-spacing:.055em}
+.spotify-launch{
+ display:inline-flex;align-items:center;gap:7px;color:#a8f5c5;text-decoration:none;
+ font-size:clamp(11px,.8vw,15px);font-weight:800;letter-spacing:.04em;
+ border:1px solid #278d57;border-radius:20px;padding:4px 12px;background:#0c3322;
+}
+.spotify-launch:hover{background:#155b36;color:#fff}
+.tv-header-right{gap:clamp(12px,1.6vw,28px)}
+.tv-clock{font-size:clamp(20px,1.8vw,34px)}
+.mode-pill{font-size:clamp(11px,.75vw,14px);padding:8px 16px}
+.game-stage{min-height:0;min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:8px}
+.cards{
+ flex:1 1 auto;min-height:0;height:100%;max-height:100%;width:min(100%,1600px);
+ margin:0 auto;gap:clamp(18px,2vw,42px);align-self:center;
+ grid-template-columns:repeat(4,minmax(0,1fr));perspective:1800px;
+}
+.playing-card{height:100%;min-height:0;aspect-ratio:auto}
+.card-back,.card-front{border-radius:clamp(14px,1.15vw,24px);border-width:clamp(4px,.38vw,8px)}
+.card-number{font-size:clamp(72px,7.2vw,138px)}
+.card-index{font-size:clamp(54px,5vw,94px)}
+.card-pattern{font-size:clamp(60px,6vw,112px)}
+.card-back small,.card-front small{font-size:clamp(11px,.9vw,17px)}
+.pinball-panel{flex:0 0 auto;width:min(100%,1320px);margin:0 auto;padding:8px 18px}
+.pinball-panel>div{align-items:center}
+#pinball-canvas{height:clamp(88px,10vh,130px);margin:5px 0}
+.pinball-slots{gap:5px;margin:5px 0}
+.pinball-slot{min-height:clamp(24px,3vh,34px)}
+.half-panel{flex:0 0 auto;margin:0 auto;padding:10px 24px}
+.keyboard-hint{font-size:clamp(11px,.82vw,15px);line-height:1.2;margin:0}
+.keyboard-hint b{min-width:24px;padding:3px}
+.tv-next-row{margin:0 auto;min-height:0}
+.tv-next-row .action-button{min-width:230px;padding:8px 18px;font-size:clamp(12px,.9vw,16px)}
+.last-draw{margin:0 auto;padding:5px 20px;min-height:0;height:100%;min-height:48px;gap:20px;max-width:560px}
+.last-draw strong{font-size:clamp(30px,3.4vw,58px)}
+.history-section{
+ grid-row:6;min-height:0;height:100%;max-height:none;margin:0;
+ display:flex;flex-direction:column;justify-content:flex-end;
+ border-top:1px solid #ffffff22;padding-top:6px;
+}
+.section-title{flex:0 0 auto;margin:0 0 5px;font-size:clamp(12px,.9vw,16px)}
+.section-title span{font-size:clamp(10px,.65vw,12px)}
+.number-board{
+ flex:1 1 auto;min-height:0;height:auto;max-height:100%;
+ grid-template-columns:repeat(15,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));
+ gap:clamp(3px,.35vw,7px);
+}
+.number-cell{min-height:0;aspect-ratio:auto;font-size:clamp(11px,.9vw,17px);border-radius:5px}
+.toast{bottom:3vh}
+@media(max-width:1200px){
+ .tv-shell{padding:10px 16px 12px;grid-template-rows:auto minmax(0,1fr) auto auto auto minmax(140px,20vh);gap:6px}
+ .cards{gap:10px;width:100%}
+ .card-number{font-size:clamp(40px,7vw,90px)}
+ .card-back,.card-front{border-width:4px}
+}
+@media(max-height:850px){
+ .tv-shell{padding-top:7px;padding-bottom:8px;gap:5px;grid-template-rows:auto minmax(0,1fr) auto auto auto minmax(125px,19vh)}
+ .pinball-panel{padding:4px 12px}
+ #pinball-canvas{height:8vh}
+ .last-draw{min-height:38px}
+}
+@media(max-width:700px){
+ .tv-shell{padding:8px;grid-template-rows:auto minmax(0,1fr) auto auto auto minmax(110px,20vh)}
+ .tv-header .brand{font-size:clamp(17px,4vw,26px)}
+ .spotify-launch{font-size:10px;padding:3px 8px}
+ .tv-clock{font-size:15px}
+ .tv-header-right{gap:6px}
+ .cards{gap:5px}
+ .card-number{font-size:clamp(28px,9vw,60px)}
+ .card-index{font-size:clamp(24px,6vw,44px)}
+ .card-pattern{font-size:clamp(28px,7vw,54px)}
+ .number-cell{font-size:clamp(8px,2vw,12px)}
+}
