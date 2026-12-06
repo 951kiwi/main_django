@@ -118,3 +118,65 @@
     }
   });
 })();
+
+/* Bass-reactive bounce: analyze low frequencies picked up by the display PC microphone. */
+(() => {
+  const button = document.getElementById("bass-sync");
+  const card = document.querySelector(".spotify-mini-widget");
+  if (!button || !card) return;
+  let audioContext = null, analyser = null, source = null, stream = null, raf = 0, smooth = 0;
+  const stop = () => {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    stream = null; source = null; analyser = null;
+    if (audioContext) audioContext.close().catch(() => {});
+    audioContext = null;
+    card.style.setProperty("--bass-pulse", "1");
+    card.style.boxShadow = "";
+    button.textContent = "BASS OFF";
+    button.classList.remove("is-on");
+    button.setAttribute("aria-pressed", "false");
+  };
+  const animate = () => {
+    if (!analyser) return;
+    const bins = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(bins);
+    const nyquist = audioContext.sampleRate / 2;
+    const lowEnd = Math.max(2, Math.ceil(150 / nyquist * bins.length));
+    let sum = 0;
+    for (let i = 0; i < lowEnd; i++) sum += bins[i] / 255;
+    const bass = sum / lowEnd;
+    smooth = Math.max(bass, smooth * 0.84);
+    const pulse = 1 + Math.min(0.105, Math.max(0, smooth - 0.035) * 0.24);
+    card.style.setProperty("--bass-pulse", pulse.toFixed(3));
+    card.style.boxShadow = "0 0 " + Math.round(smooth * 38) + "px rgba(30,215,96," + Math.min(.5, smooth).toFixed(2) + ")";
+    raf = requestAnimationFrame(animate);
+  };
+  button.addEventListener("click", async () => {
+    if (stream) { stop(); return; }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      button.textContent = "MIC N/A";
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      await audioContext.resume();
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.72;
+      source = audioContext.createMediaStreamSource(stream);
+      source.connect(analyser);
+      button.textContent = "BASS ON";
+      button.classList.add("is-on");
+      button.setAttribute("aria-pressed", "true");
+      animate();
+    } catch (error) {
+      stop();
+      button.textContent = error.name === "NotAllowedError" ? "MIC BLOCKED" : "MIC ERROR";
+      console.warn("Bass microphone permission/audio error:", error);
+    }
+  });
+  window.addEventListener("pagehide", stop);
+})();
