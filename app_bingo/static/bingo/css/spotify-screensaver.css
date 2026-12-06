@@ -3,7 +3,7 @@
 .music-screen{min-height:100vh;box-sizing:border-box;padding:34px 5vw 24px;display:flex;flex-direction:column}
 .music-topbar,.music-footer{display:flex;align-items:center;justify-content:space-between;color:#a8b5c0;letter-spacing:.14em;font-size:14px}
 .music-brand{font-size:18px;font-weight:800;color:#f5f7fa}.music-brand span{font-weight:400;color:#9aa9b5}
-#music-clock{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.music-topbar-right{display:flex;align-items:center;gap:28px}.spotify-auth-status{display:inline-flex;align-items:center;padding:9px 15px;border-radius:20px;font-size:13px;font-weight:700;letter-spacing:.04em}.spotify-auth-status.is-connected{background:#123d2a;color:#1ed760;border:1px solid #1ed76066}.spotify-auth-status.is-disconnected{background:#432126;color:#ff9b9b;border:1px solid #ff777766}\n#music-clock{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:.06em}
 .music-content{width:min(1380px,100%);margin:auto;display:grid;grid-template-columns:minmax(300px, min(38vw,520px)) 1fr;gap:clamp(42px,7vw,110px);align-items:center}
 .music-art-wrap{width:100%;aspect-ratio:1;display:grid;place-items:center}
 .music-art{display:block;width:100%;height:100%;object-fit:contain;border-radius:8px;box-shadow:0 28px 90px #0009}
