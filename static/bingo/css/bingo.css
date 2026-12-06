@@ -275,3 +275,207 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
  .number-cell{font-size:clamp(8px,2vw,12px)}
 }
 
+
+
+/* Custom playing-card artwork and true poker-card proportions (63 x 88 mm). */
+.tv-header .brand-block{margin-left:0;align-items:flex-start;gap:7px}
+.spotify-mini-widget{position:relative;top:auto;left:auto;transform:none;width:250px;height:100px;margin:0;transform-origin:center;--bass-pulse:1;transition:transform 70ms linear,box-shadow 70ms linear;transform:scale(var(--bass-pulse));}
+.tv-header .spotify-launch{margin-top:0}
+.card-back{position:absolute;inset:0;padding:0;overflow:hidden;background:transparent;border:0;outline:0;box-shadow:0 18px 45px #0008}
+.card-back-image{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill;border-radius:inherit}
+.card-back .card-index,.card-back .peek-number,.card-back .candidate-numbers,.card-back .card-pattern,.card-back small{position:relative;z-index:1}
+.card-back .card-index,.card-back .card-pattern,.card-back small{display:none}
+.card-back .peek-number,.card-back .candidate-numbers{display:none}
+.cards{display:flex;align-items:stretch;justify-content:center;width:100%;height:100%;gap:clamp(12px,2vw,42px);max-width:none}
+.playing-card{flex:0 1 auto;width:auto;height:100%;min-width:0;aspect-ratio:63/88}
+.next-card-image-button{display:grid;place-items:center;padding:0;border:0;background:transparent;cursor:pointer;width:clamp(48px,5.6vh,68px);height:clamp(48px,5.6vh,68px)}
+.next-card-image-button img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 8px #0008);transition:transform .15s ease}
+.next-card-image-button:hover img{transform:scale(1.08)}
+.next-card-image-button:active img{transform:scale(.94)}
+.bass-sync{border:1px solid #52708b;border-radius:9px;padding:2px 5px;background:#172b3e;color:#b8d5eb;font-size:7px;font-weight:900;line-height:1;cursor:pointer;white-space:nowrap}
+.bass-sync.is-on{background:#174d32;border-color:#1ed760;color:#1ed760;box-shadow:0 0 8px #1ed76066}
+@media(max-width:700px){
+ .tv-header .brand-block{margin-left:0}
+ .spotify-mini-widget{transform:scale(calc(var(--bass-pulse,1) * .82));transform-origin:top left}
+ .cards{gap:5px}
+ .playing-card{height:100%;width:auto}
+}
+
+
+/* Restore number hints on the card backs for the two prediction modes. */
+.tv-body[data-mode="peek"] .card-back .peek-number{display:flex}
+.tv-body[data-mode="third"] .card-back .candidate-numbers{display:block}
+
+/* Keep the live clock pinned to the physical top-right corner of the TV. */
+.tv-clock{
+ position:fixed;
+ top:12px;
+ right:18px;
+ z-index:120;
+ margin:0;
+}
+
+/* The mode badge remains in the header; only the clock is edge-pinned. */
+@media(max-width:700px){
+ .tv-clock{top:8px;right:10px;font-size:15px}
+}
+
+
+/* MODE 1: vertical pinball cabinet, no cards or card controls. */
+.tv-body[data-mode="pinball"] .tv-shell{
+ display:flex;flex-direction:column;gap:5px;padding:10px 28px 12px;
+}
+.tv-body[data-mode="pinball"] .game-stage{flex:1 1 auto;min-height:0;display:flex;justify-content:center;align-items:stretch}
+.tv-body[data-mode="pinball"] .cards,
+.tv-body[data-mode="pinball"] .tv-next-row,
+.tv-body[data-mode="pinball"] .keyboard-hint,
+.tv-body[data-mode="pinball"] #half-panel{display:none!important}
+.tv-body[data-mode="pinball"] .pinball-panel{
+ display:flex!important;flex:1 1 auto;min-height:0;width:100%;max-width:100%;
+ margin:0 auto;padding:5px 14px 7px;gap:6px;flex-direction:column;align-items:center;
+ border:1px solid #b78be766;border-radius:18px;
+ background:linear-gradient(145deg,#191b38ee,#0a1024f5);
+ box-shadow:inset 0 0 35px #9a69ff18,0 10px 35px #0008;
+}
+.tv-body[data-mode="pinball"] .pinball-heading{width:min(100%,660px);display:flex;align-items:center;justify-content:center;gap:18px;flex:0 0 auto}
+.tv-body[data-mode="pinball"] .pinball-heading small{color:#d7b8ff;font-weight:900;letter-spacing:.16em}
+.tv-body[data-mode="pinball"] .pinball-heading strong{font-size:clamp(16px,1.5vw,24px);color:#ffe39a}
+.tv-body[data-mode="pinball"] .pinball-heading span{font-size:clamp(12px,1vw,16px);color:#fff}
+.tv-body[data-mode="pinball"] .pinball-machine{
+ flex:1 1 auto;min-height:0;height:100%;width:min(100%,620px);display:flex;flex-direction:column;
+ border:5px solid #9270c5;border-radius:18px 18px 10px 10px;overflow:hidden;
+ background:#080e1d;box-shadow:0 0 28px #bd8bff33,inset 0 0 22px #000;
+}
+.tv-body[data-mode="pinball"] #pinball-canvas{display:block;flex:1 1 auto;min-height:0;width:100%;height:100%;object-fit:fill;margin:0}
+.tv-body[data-mode="pinball"] .pinball-slots{
+ flex:0 0 auto;display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:2px;
+ width:100%;margin:0;padding:4px;background:#080d19;border-top:2px solid #b4c8e8;
+}
+.tv-body[data-mode="pinball"] .pinball-slot{
+ display:grid;place-items:center;min-width:0;min-height:clamp(28px,4vh,46px);
+ border:1px solid #d2b46b;border-radius:4px;background:linear-gradient(#32496a,#17243a);
+ color:#ffe39a;font-size:clamp(11px,1.2vw,19px);font-weight:1000;
+}
+.tv-body[data-mode="pinball"] .pinball-slot.is-filled{
+ color:#d6e0eb;border-color:#718092;background:repeating-linear-gradient(135deg,#596778,#596778 5px,#3e4a5a 5px,#3e4a5a 10px);
+ box-shadow:inset 0 0 12px #0008;
+}
+.tv-body[data-mode="pinball"] .pinball-controls{flex:0 0 auto;color:#e8d9ff;font-size:clamp(11px,.9vw,14px);letter-spacing:.05em}
+.tv-body[data-mode="pinball"] .pinball-controls b{display:inline-grid;place-items:center;min-width:23px;height:23px;margin:0 2px;border:1px solid #e6c77c;border-radius:5px;background:#3c3158;color:#fff;font-size:14px}
+.tv-body[data-mode="pinball"] .history-section{flex:0 0 auto;max-height:18vh;height:18vh}
+.tv-body[data-mode="pinball"] .number-board{height:13vh;flex:0 0 13vh}
+.tv-body[data-mode="pinball"] .last-draw{flex:0 0 auto}
+@media(max-height:850px){
+ .tv-body[data-mode="pinball"] .tv-shell{padding:6px 14px}
+ .tv-body[data-mode="pinball"] .history-section{height:15vh;max-height:15vh}
+ .tv-body[data-mode="pinball"] .number-board{height:11vh;flex-basis:11vh}
+ .tv-body[data-mode="pinball"] .pinball-slot{min-height:25px}
+}
+@media(max-width:700px){
+ .tv-body[data-mode="pinball"] .tv-shell{padding:6px}
+ .tv-body[data-mode="pinball"] .pinball-heading{gap:6px;flex-wrap:wrap}
+ .tv-body[data-mode="pinball"] .pinball-slots{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .tv-body[data-mode="pinball"] .pinball-machine{width:min(100%,420px)}
+ .tv-body[data-mode="pinball"] .history-section{height:20vh;max-height:20vh}
+ .tv-body[data-mode="pinball"] .number-board{height:15vh;flex-basis:15vh}
+}
+
+/* Clearer number hints on the MODE 4 card face. */
+.tv-body[data-mode="third"] .card-back .candidate-numbers:not(:empty){
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+ width:calc(100% - 18px);min-height:0;max-height:none;margin:auto 9px;
+ padding:12px 8px;border-radius:12px;
+ background:rgba(5,10,20,.82);color:#fff0a8;
+ font-size:clamp(17px,2.2vw,30px);line-height:1.35;
+ text-shadow:0 2px 4px #000;font-weight:1000;
+ overflow:visible;visibility:visible;
+}
+.tv-body[data-mode="third"] .candidate-numbers.is-overflowing{visibility:visible}
+.tv-body[data-mode="peek"] .card-back .peek-number:not(:empty){
+ display:flex;align-items:center;justify-content:center;
+ width:calc(100% - 18px);min-height:0;max-height:none;margin:auto 9px;
+ padding:16px 8px;border-radius:12px;
+ background:rgba(5,10,20,.82);color:#fff;
+ font-size:clamp(26px,3vw,44px);line-height:1.2;
+ text-shadow:0 2px 5px #000;font-weight:1000;
+}
+
+
+/* Pinball: keep LAST NUMBER as a compact status pill, not a stretched row. */
+.tv-body[data-mode="pinball"] .last-draw{
+ align-self:center;flex:0 0 auto;width:max-content;min-width:250px;max-width:min(92vw,380px);
+ height:48px;min-height:48px;margin:0 auto;padding:3px 18px;gap:14px;
+ justify-content:center;white-space:nowrap;overflow:hidden;
+}
+.tv-body[data-mode="pinball"] .last-draw small,
+.tv-body[data-mode="pinball"] .last-draw span{font-size:10px;letter-spacing:.08em}
+.tv-body[data-mode="pinball"] .last-draw strong{
+ display:block;flex:0 0 auto;min-width:2ch;text-align:center;
+ font-size:clamp(27px,2.4vw,38px);line-height:1;
+}
+
+/* MODE 3 / はみ出し: enlarge the visible upper part of the segmented number. */
+.tv-body[data-mode="peek"] .card-back .peek-number:not(:empty){
+ position:absolute;top:13%;left:4%;right:4%;z-index:3;
+ display:flex;align-items:flex-start;justify-content:center;gap:.07em;
+ width:92%;height:1.08em;margin:0 auto;padding:10px 8px 0;
+ border-radius:12px;background:rgba(4,10,18,.88);
+ font-size:clamp(68px,8.5vw,138px);line-height:1;
+ clip-path:inset(0 0 49% 0);overflow:hidden;
+ filter:drop-shadow(0 0 9px #27e68b);
+}
+.tv-body[data-mode="peek"] .card-back .peek-number .seg-digit{
+ flex:0 1 .58em;min-width:0;font-size:1em;
+}
+
+
+/* PINBALL: give the cabinet the full vertical stage; remove the history strip entirely. */
+.tv-body[data-mode="pinball"] .history-section,
+.tv-body[data-mode="pinball"] #number-board,
+.tv-body[data-mode="pinball"] .section-title{display:none!important}
+.tv-body[data-mode="pinball"] .tv-shell{gap:4px;padding:8px 24px 10px}
+.tv-body[data-mode="pinball"] .tv-header{flex:0 0 auto}
+.tv-body[data-mode="pinball"] .game-stage{flex:1 1 0;min-height:0}
+.tv-body[data-mode="pinball"] .pinball-panel{padding:3px 10px 5px;gap:3px}
+.tv-body[data-mode="pinball"] .pinball-heading{min-height:26px}
+.tv-body[data-mode="pinball"] .pinball-machine{width:min(100%,700px);flex:1 1 0;min-height:0}
+.tv-body[data-mode="pinball"] #pinball-canvas{height:100%;min-height:0;flex:1 1 0}
+.tv-body[data-mode="pinball"] .pinball-slots{flex:0 0 auto;padding:3px}
+.tv-body[data-mode="pinball"] .pinball-slot{min-height:clamp(23px,3vh,36px);font-size:clamp(10px,1vw,16px)}
+.tv-body[data-mode="pinball"] .pinball-controls{font-size:clamp(10px,.75vw,13px);line-height:1.1}
+.tv-body[data-mode="pinball"] .last-draw{min-height:36px;height:36px;padding:2px 14px}
+@media(max-height:850px){
+ .tv-body[data-mode="pinball"] .tv-shell{padding:5px 14px 6px}
+ .tv-body[data-mode="pinball"] .pinball-heading{min-height:22px}
+ .tv-body[data-mode="pinball"] .last-draw{min-height:30px;height:30px}
+}
+
+
+/* Ambient six-orb backdrop for special game modes. */
+#mode-orbs{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;opacity:0;transition:opacity .8s ease}
+.tv-body .tv-shell{position:relative;z-index:1}
+.tv-body .startup-terminal{z-index:20}
+
+/* Reload counter sits beside the 5.png control. */
+.tv-next-row{display:flex;align-items:center;justify-content:center;gap:12px}
+.reload-counter{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:48px;padding:4px 9px;border:1px solid #71839b88;border-radius:9px;background:#101b2dcc;line-height:1}
+.reload-counter strong{font-size:clamp(19px,1.7vw,27px);color:#ffe39a;font-weight:1000;font-variant-numeric:tabular-nums}
+.reload-counter small{margin-top:4px;color:#c2d1e4;font-size:8px;letter-spacing:.08em;white-space:nowrap}
+#next-cards:disabled{opacity:.32;filter:grayscale(1);cursor:not-allowed;pointer-events:none}
+
+/* Dramatic re-deal: cards fold away, shuffle, then fly back into their slots. */
+.cards.is-shuffling .playing-card{animation:card-shuffle-out .55s cubic-bezier(.6,0,.8,.2) both!important;pointer-events:none}
+.cards.is-dealing .playing-card{animation:card-shuffle-in .82s cubic-bezier(.16,.85,.25,1.15) both!important}
+.cards.is-dealing .playing-card:nth-child(2){animation-delay:.09s!important}
+.cards.is-dealing .playing-card:nth-child(3){animation-delay:.18s!important}
+.cards.is-dealing .playing-card:nth-child(4){animation-delay:.27s!important}
+@keyframes card-shuffle-out{
+ 0%{opacity:1;transform:translateY(0) rotate(0) scale(1);filter:blur(0)}
+ 45%{opacity:.8;transform:translateY(-24px) rotate(5deg) scale(.9);filter:blur(2px)}
+ 100%{opacity:0;transform:translateY(45px) rotate(-12deg) scale(.45);filter:blur(8px)}
+}
+@keyframes card-shuffle-in{
+ 0%{opacity:0;transform:translateY(-65px) rotate(16deg) scale(.55);filter:blur(8px)}
+ 65%{opacity:1;transform:translateY(8px) rotate(-3deg) scale(1.04);filter:blur(0)}
+ 100%{opacity:1;transform:translateY(0) rotate(0) scale(1)}
+}

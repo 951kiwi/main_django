@@ -22,4 +22,5 @@ urlpatterns = [
     path("api/admin/reset/", views.reset, name="reset"),
     path("api/admin/number/state/", views.set_number_state, name="set_number_state"),
     path("api/tv/reveal/<int:slot>/", views.tv_reveal, name="tv_reveal"),
+    path("api/tv/pinball/drop/", views.tv_pinball_drop, name="tv_pinball_drop"),
 ]
