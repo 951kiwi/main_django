@@ -195,7 +195,7 @@
  window.addEventListener("keydown",e=>{
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
   const k=e.code.startsWith("Numpad")?e.code.slice(6):e.key;
-  if(state?.mode==="pinball"&&["1","2","3","4","5"].includes(k)){e.preventDefault();if(!pinballBusy)pinball();else window.pinballDrop?.()}
+  if(state?.mode==="pinball"&&["1","2","3","4","5"].includes(k)){e.preventDefault();if(!pinballBusy){pinball();requestAnimationFrame(()=>window.pinballDrop?.())}else window.pinballDrop?.()}
   else if(["1","2","3","4"].includes(k)){e.preventDefault();reveal(+k)}
   else if(e.code==="Numpad5"||k==="5"||e.keyCode===101){e.preventDefault();nextCards()}
  },true);
@@ -278,9 +278,9 @@
      const lane=Math.max(0,Math.min(14,Math.floor((x-21)/pocketW)));
      let n=low+lane;
      if(drawn.has(n)||!available.includes(n)){
-      // A blocked pocket acts as a filled wall; deflect to nearest open lane.
-      const open=available.slice().sort((a,b)=>Math.abs(a-n)-Math.abs(b-n));
-      n=open[0];
+      // A previously drawn pocket is physically blocked: bounce the ball back into play.
+      y=pocketY-18;vy=-Math.max(2.2,Math.abs(vy)*.62);vx+=(Math.random()-.5)*2.4;
+      t++;raf=requestAnimationFrame(frame);return;
      }
      dropping=false;cancelAnimationFrame(raf);
      ctx.fillStyle="#fff";ctx.font="900 52px sans-serif";ctx.textAlign="center";ctx.fillText(String(n),w/2,pocketY-22);
