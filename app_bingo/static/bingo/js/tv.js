@@ -31,6 +31,7 @@
  }
  function render(d){
   state=d;
+  document.body.dataset.mode=d.mode||"default";
   $("#mode-label").textContent=({default:"DEFAULT",pinball:"MODE 1 · PINBALL",half:"MODE 2 · HALF & HALF",peek:"MODE 3 · PEEK CARD",third:"MODE 4 · 1/3 GAME"})[d.mode]||d.mode;
   $("#pinball-panel").classList.toggle("hidden",d.mode!=="pinball");
   $("#half-panel").classList.toggle("hidden",d.mode!=="half");
@@ -48,7 +49,7 @@
    peekEl.classList.toggle("peek-digit",d.mode==="peek"&&!card?.revealed);
    const candidates=el.querySelector(".candidate-numbers");
    if(candidates){
-    const list=(d.mode==="third"||d.mode==="peek")&&!card?.revealed&&Array.isArray(card?.candidates)?card.candidates:null;
+    const list=d.mode==="third"&&!card?.revealed&&Array.isArray(card?.candidates)?card.candidates:null;
     candidates.textContent=list&&list.length?"候補 "+list.join(" · "):"";
     candidates.classList.remove("is-overflowing");
    }
@@ -79,10 +80,8 @@
  function cardElement(slot){return document.querySelector("[data-slot=\'"+slot+"\'].playing-card")}
  function clearOpening(card){
   card.classList.remove("opening","opening-zoom");
-  ["position","left","top","width","height","margin","transition","z-index","transform","transform-origin"].forEach(k=>card.style.removeProperty(k));
-  const placeholder=card._openingPlaceholder;
-  if(placeholder&&placeholder.parentNode){placeholder.replaceWith(card);delete card._openingPlaceholder;}
   document.body.classList.remove("is-opening");
+  document.querySelector(".tv-shell")?.classList.remove("scene-zoom");
  }
  function updateClock(){
   const el=$("#tv-clock");if(!el)return;
@@ -173,13 +172,10 @@
   if((state.cards||[]).some(c=>c.revealed)){toast("1枚開いています。テンキー5で次へ進んでください");return}
   const card=state.cards.find(x=>x.slot===slot);
   if(!card||card.revealed){toast("このカードは開けられません");return}
-  busy=true;const modeAtReveal=state.mode,target=cardElement(slot),rect=target.getBoundingClientRect();
-  const placeholder=document.createElement("div");placeholder.className="playing-card-placeholder";placeholder.style.width=rect.width+"px";placeholder.style.height=rect.height+"px";
-  target.parentNode.insertBefore(placeholder,target);target._openingPlaceholder=placeholder;
-  document.body.appendChild(target);
-  target.style.position="fixed";target.style.left=rect.left+"px";target.style.top=rect.top+"px";target.style.width=rect.width+"px";target.style.height=rect.height+"px";target.style.margin="0";target.style.zIndex="60";target.style.transform="none";target.style.transformOrigin="center";target.style.transition="left 1.65s cubic-bezier(.12,.72,.18,1),top 1.65s cubic-bezier(.12,.72,.18,1),width 1.65s cubic-bezier(.12,.72,.18,1),height 1.65s cubic-bezier(.12,.72,.18,1)";target.classList.add("opening");document.body.classList.add("is-opening");
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{target.classList.add("opening-zoom");target.style.left="12vw";target.style.top="7vh";target.style.width="76vw";target.style.height="86vh"}));
-  try{await sleep(1850);clearOpening(target);await api("/bingo/api/tv/reveal/"+slot+"/",{method:"POST",body:"{}"});await refresh();fireworks(modeAtReveal);toast("カード "+slot+" を開きました")}
+  busy=true;const modeAtReveal=state.mode,target=cardElement(slot);
+  target.classList.add("opening");document.body.classList.add("is-opening");
+  document.querySelector(".tv-shell")?.classList.add("scene-zoom");
+  try{await sleep(1650);clearOpening(target);await api("/bingo/api/tv/reveal/"+slot+"/",{method:"POST",body:"{}"});await refresh();fireworks(modeAtReveal);toast("カード "+slot+" を開きました")}
   catch(e){clearOpening(target);toast(e.message);await refresh()}finally{busy=false}
  }
  async function nextCards(){
