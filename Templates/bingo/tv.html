@@ -29,13 +29,12 @@
       <div class="music-marquee music-artist" id="music-artist-wrap"><span id="music-artist">Windows PCでSpotifyを再生</span></div>
       <div class="music-time-row">
         <span id="music-time">0:00 / 0:00</span>
-        <a id="music-open" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer" aria-label="Spotifyで開く">♫</a>
       </div>
       <div class="music-progress"><span id="music-progress-fill"></span></div>
       <div id="music-message" class="music-message"></div>
     </div>
   </section>
-<a class="spotify-launch" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer">♫ Spotifyを開く</a></div><div class="tv-header-right"><time id="tv-clock" class="tv-clock" aria-label="現在時刻">--:--:--</time><div id="mode-label" class="mode-pill">READY</div></div></header>
+</div><div class="tv-header-right"><time id="tv-clock" class="tv-clock" aria-label="現在時刻">--:--:--</time><div id="mode-label" class="mode-pill">READY</div></div></header>
   <div class="game-stage">
   <section id="pinball-panel" class="pinball-panel hidden">
     <div><small>PINBALL RANGE</small><strong id="pinball-range">1 - 15</strong></div>
@@ -65,6 +64,6 @@
 {% endblock %}
 {% block scripts %}
 <script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
-<script src="/static/bingo/js/tv.js?v=20261206-4" defer></script>
-<script src="/static/bingo/js/spotify-screensaver.js?v=20261206-4" defer></script>
+<script src="/static/bingo/js/tv.js?v=20261206-5" defer></script>
+<script src="/static/bingo/js/spotify-screensaver.js?v=20261206-5" defer></script>
 {% endblock %}
