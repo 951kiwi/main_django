@@ -21,11 +21,18 @@
 .music-marquee.is-overflowing span{animation:music-marquee-scroll var(--marquee-duration,8s) ease-in-out infinite alternate}
 .music-track{font-size:12px;font-weight:800;color:#fff}
 .music-artist{font-size:10px;color:#b6c2cc}
-@keyframes music-marquee-scroll{0%,12%{transform:translateX(0)}88%,100%{transform:translateX(var(--marquee-distance))}
-}
+@keyframes music-marquee-scroll{0%,12%{transform:translateX(0)}88%,100%{transform:translateX(var(--marquee-distance))}}
 .music-time-row{display:flex;align-items:center;justify-content:space-between;color:#9aa9b6;font-size:9px;font-variant-numeric:tabular-nums;line-height:1}
 #music-open{color:#1ed760;text-decoration:none;font-size:12px;font-weight:800}
 .music-progress{height:3px;width:100%;background:#ffffff25;border-radius:4px;overflow:hidden}
 .music-progress span{display:block;width:0;height:100%;background:#1ed760;border-radius:4px;transition:width .5s linear}
 .music-message{display:none}
 .spotify-connect{color:#1ed760;text-decoration:none;font-size:8px;font-weight:800;white-space:nowrap;flex:0 0 auto}
+
+/* The Bingo page hosts the same widget directly; no iframe is used. */
+.spotify-mini-widget{position:fixed;top:14px;left:14px;z-index:60}
+.tv-header .brand-block{margin-left:270px}
+@media(max-width:700px){
+ .spotify-mini-widget{top:6px;left:6px;transform:scale(.82);transform-origin:top left}
+ .tv-header .brand-block{margin-left:220px}
+}
