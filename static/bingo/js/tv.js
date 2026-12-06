@@ -219,7 +219,7 @@
   const drawSegment=(x1,y1,x2,y2,color="#ffcf67",width=8)=>{
    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
   };
-  function frame(){
+  async function frame(){
    ctx.clearRect(0,0,w,h);
    const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,"#17223f");bg.addColorStop(1,"#080d1b");ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
    ctx.strokeStyle="#9bc8ff55";ctx.lineWidth=7;ctx.strokeRect(14,12,w-28,h-24);
