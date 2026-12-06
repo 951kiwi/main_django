@@ -5,6 +5,10 @@ app_name = "app_bingo"
 
 urlpatterns = [
     path("", views.tv_page, name="tv"),
+    path("screensaver/", views.spotify_screensaver, name="spotify_screensaver"),
+    path("screensaver/connect/", views.spotify_connect, name="spotify_connect"),
+    path("screensaver/callback/", views.spotify_callback, name="spotify_callback"),
+    path("screensaver/api/now-playing/", views.spotify_now_playing, name="spotify_now_playing"),
     path("admin/", views.admin_page, name="admin"),
     path("api/admin/state/", views.admin_state, name="admin_state"),
     path("api/tv/state/", views.tv_state, name="tv_state"),
