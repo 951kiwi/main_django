@@ -319,3 +319,83 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
 @media(max-width:700px){
  .tv-clock{top:8px;right:10px;font-size:15px}
 }
+
+
+/* MODE 1: vertical pinball cabinet, no cards or card controls. */
+.tv-body[data-mode="pinball"] .tv-shell{
+ display:flex;flex-direction:column;gap:5px;padding:10px 28px 12px;
+}
+.tv-body[data-mode="pinball"] .game-stage{flex:1 1 auto;min-height:0;display:flex;justify-content:center;align-items:stretch}
+.tv-body[data-mode="pinball"] .cards,
+.tv-body[data-mode="pinball"] .tv-next-row,
+.tv-body[data-mode="pinball"] .keyboard-hint,
+.tv-body[data-mode="pinball"] #half-panel{display:none!important}
+.tv-body[data-mode="pinball"] .pinball-panel{
+ display:flex!important;flex:1 1 auto;min-height:0;width:100%;max-width:100%;
+ margin:0 auto;padding:5px 14px 7px;gap:6px;flex-direction:column;align-items:center;
+ border:1px solid #b78be766;border-radius:18px;
+ background:linear-gradient(145deg,#191b38ee,#0a1024f5);
+ box-shadow:inset 0 0 35px #9a69ff18,0 10px 35px #0008;
+}
+.tv-body[data-mode="pinball"] .pinball-heading{width:min(100%,660px);display:flex;align-items:center;justify-content:center;gap:18px;flex:0 0 auto}
+.tv-body[data-mode="pinball"] .pinball-heading small{color:#d7b8ff;font-weight:900;letter-spacing:.16em}
+.tv-body[data-mode="pinball"] .pinball-heading strong{font-size:clamp(16px,1.5vw,24px);color:#ffe39a}
+.tv-body[data-mode="pinball"] .pinball-heading span{font-size:clamp(12px,1vw,16px);color:#fff}
+.tv-body[data-mode="pinball"] .pinball-machine{
+ flex:1 1 auto;min-height:0;height:100%;width:min(100%,620px);display:flex;flex-direction:column;
+ border:5px solid #9270c5;border-radius:18px 18px 10px 10px;overflow:hidden;
+ background:#080e1d;box-shadow:0 0 28px #bd8bff33,inset 0 0 22px #000;
+}
+.tv-body[data-mode="pinball"] #pinball-canvas{display:block;flex:1 1 auto;min-height:0;width:100%;height:100%;object-fit:fill;margin:0}
+.tv-body[data-mode="pinball"] .pinball-slots{
+ flex:0 0 auto;display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:2px;
+ width:100%;margin:0;padding:4px;background:#080d19;border-top:2px solid #b4c8e8;
+}
+.tv-body[data-mode="pinball"] .pinball-slot{
+ display:grid;place-items:center;min-width:0;min-height:clamp(28px,4vh,46px);
+ border:1px solid #d2b46b;border-radius:4px;background:linear-gradient(#32496a,#17243a);
+ color:#ffe39a;font-size:clamp(11px,1.2vw,19px);font-weight:1000;
+}
+.tv-body[data-mode="pinball"] .pinball-slot.is-filled{
+ color:#d6e0eb;border-color:#718092;background:repeating-linear-gradient(135deg,#596778,#596778 5px,#3e4a5a 5px,#3e4a5a 10px);
+ box-shadow:inset 0 0 12px #0008;
+}
+.tv-body[data-mode="pinball"] .pinball-controls{flex:0 0 auto;color:#e8d9ff;font-size:clamp(11px,.9vw,14px);letter-spacing:.05em}
+.tv-body[data-mode="pinball"] .pinball-controls b{display:inline-grid;place-items:center;min-width:23px;height:23px;margin:0 2px;border:1px solid #e6c77c;border-radius:5px;background:#3c3158;color:#fff;font-size:14px}
+.tv-body[data-mode="pinball"] .history-section{flex:0 0 auto;max-height:18vh;height:18vh}
+.tv-body[data-mode="pinball"] .number-board{height:13vh;flex:0 0 13vh}
+.tv-body[data-mode="pinball"] .last-draw{flex:0 0 auto}
+@media(max-height:850px){
+ .tv-body[data-mode="pinball"] .tv-shell{padding:6px 14px}
+ .tv-body[data-mode="pinball"] .history-section{height:15vh;max-height:15vh}
+ .tv-body[data-mode="pinball"] .number-board{height:11vh;flex-basis:11vh}
+ .tv-body[data-mode="pinball"] .pinball-slot{min-height:25px}
+}
+@media(max-width:700px){
+ .tv-body[data-mode="pinball"] .tv-shell{padding:6px}
+ .tv-body[data-mode="pinball"] .pinball-heading{gap:6px;flex-wrap:wrap}
+ .tv-body[data-mode="pinball"] .pinball-slots{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .tv-body[data-mode="pinball"] .pinball-machine{width:min(100%,420px)}
+ .tv-body[data-mode="pinball"] .history-section{height:20vh;max-height:20vh}
+ .tv-body[data-mode="pinball"] .number-board{height:15vh;flex-basis:15vh}
+}
+
+/* Clearer number hints on the MODE 4 card face. */
+.tv-body[data-mode="third"] .card-back .candidate-numbers:not(:empty){
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+ width:calc(100% - 18px);min-height:0;max-height:none;margin:auto 9px;
+ padding:12px 8px;border-radius:12px;
+ background:rgba(5,10,20,.82);color:#fff0a8;
+ font-size:clamp(17px,2.2vw,30px);line-height:1.35;
+ text-shadow:0 2px 4px #000;font-weight:1000;
+ overflow:visible;visibility:visible;
+}
+.tv-body[data-mode="third"] .candidate-numbers.is-overflowing{visibility:visible}
+.tv-body[data-mode="peek"] .card-back .peek-number:not(:empty){
+ display:flex;align-items:center;justify-content:center;
+ width:calc(100% - 18px);min-height:0;max-height:none;margin:auto 9px;
+ padding:16px 8px;border-radius:12px;
+ background:rgba(5,10,20,.82);color:#fff;
+ font-size:clamp(26px,3vw,44px);line-height:1.2;
+ text-shadow:0 2px 5px #000;font-weight:1000;
+}
