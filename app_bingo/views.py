@@ -1,0 +1,323 @@
+import json
+from django.contrib.admin.views.decorators import staff_member_required
+from django.core.exceptions import ValidationError
+from django.http import JsonResponse
+from django.shortcuts import render
+from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import ensure_csrf_cookie
+from django.db import transaction, IntegrityError
+from .models import BingoGame, BingoNumber, BingoCard
+from .services import get_game, state_payload, start_next_round, reroll_cards, reveal_card, reset_game
+
+
+@staff_member_required
+@never_cache
+def admin_page(request):
+    get_game()
+    return render(request, "bingo/admin.html")
+
+
+@never_cache
+@ensure_csrf_cookie
+def tv_page(request):
+    get_game()
+    return render(request, "bingo/tv.html")
+
+
+@staff_member_required
+@never_cache
+@require_GET
+def admin_state(request):
+    return JsonResponse(state_payload(get_game(), include_secrets=True))
+
+
+@never_cache
+@require_GET
+def tv_state(request):
+    return JsonResponse(state_payload(get_game(), include_secrets=False))
+
+
+def _body(request):
+    try:
+        return json.loads(request.body.decode("utf-8") or "{}")
+    except (ValueError, UnicodeDecodeError):
+        return {}
+
+
+@staff_member_required
+@require_POST
+def set_next_mode(request):
+    data = _body(request)
+    mode = data.get("mode")
+    allowed = {choice[0] for choice in BingoGame._meta.get_field("next_mode").choices}
+    if mode not in allowed:
+        return JsonResponse({"error": "モードが正しくありません。"}, status=400)
+    game = get_game()
+    game.next_mode = mode
+    game.save(update_fields=["next_mode", "updated_at"])
+    return JsonResponse({"ok": True})
+
+
+@staff_member_required
+@require_POST
+def set_ranges(request):
+    data = _body(request)
+    game = get_game()
+    pinball_range = data.get("pinball_range", game.pinball_range)
+    half_range = data.get("half_range", game.half_range)
+    if pinball_range not in {"1-15", "16-30", "31-45", "46-60", "61-75"}:
+        return JsonResponse({"error": "ピンボール範囲が正しくありません。"}, status=400)
+    if half_range not in {"1-35", "36-75"}:
+        return JsonResponse({"error": "ハーフ範囲が正しくありません。"}, status=400)
+    game.pinball_range, game.half_range = pinball_range, half_range
+    game.save(update_fields=["pinball_range", "half_range", "updated_at"])
+    return JsonResponse({"ok": True})
+
+
+@staff_member_required
+@require_POST
+def add_number(request):
+    data = _body(request)
+    try:
+        number = int(data.get("number"))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "番号を入力してください。"}, status=400)
+    if not 1 <= number <= 75:
+        return JsonResponse({"error": "番号は1～75です。"}, status=400)
+    obj, created = BingoNumber.objects.get_or_create(number=number, defaults={"enabled": True})
+    if not created:
+        obj.enabled = True
+        obj.save(update_fields=["enabled"])
+    return JsonResponse({"ok": True})
+
+
+@staff_member_required
+@require_POST
+def toggle_number(request):
+    data = _body(request)
+    try:
+        number = int(data.get("number"))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "番号が正しくありません。"}, status=400)
+    obj = BingoNumber.objects.filter(number=number).first()
+    if not obj:
+        return JsonResponse({"error": "番号が見つかりません。"}, status=404)
+    if obj.enabled and obj.draws.exists():
+        return JsonResponse({"error": "抽選済み番号は無効化できません。履歴をリセットしてください。"}, status=400)
+    if obj.enabled and BingoCard.objects.filter(game=get_game(), number=number, is_revealed=False).exists():
+        return JsonResponse({"error": "現在カードに割り当て中です。先にカードを再配置してください。"}, status=400)
+    obj.enabled = not obj.enabled
+    obj.save(update_fields=["enabled"])
+    return JsonResponse({"ok": True})
+
+
+@staff_member_required
+@require_POST
+def start_round(request):
+    try:
+        start_next_round()
+    except ValidationError as exc:
+        return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
+    return JsonResponse({"ok": True})
+
+
+@require_POST
+def tv_reroll(request):
+    """テレビ画面用。1枚開いた後だけ次のカード配置を許可する。"""
+    game = get_game()
+    if not BingoCard.objects.filter(game=game, is_revealed=True).exists():
+        return JsonResponse({"error": "先にカードを1枚開いてください。"}, status=400)
+    try:
+        reroll_cards()
+    except ValidationError as exc:
+        return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
+    return JsonResponse({"ok": True})
+
+
+@staff_member_required
+@require_POST
+def reroll(request):
+    try:
+        reroll_cards()
+    except ValidationError as exc:
+        return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
+    return JsonResponse({"ok": True})
+
+
+@require_POST
+def tv_reveal(request, slot):
+    if slot not in (1, 2, 3, 4):
+        return JsonResponse({"error": "カード番号が正しくありません。"}, status=400)
+    try:
+        game, card = reveal_card(slot)
+    except (ValidationError, BingoGame.DoesNotExist, BingoCard.DoesNotExist, IntegrityError) as exc:
+        message = "; ".join(exc.messages) if isinstance(exc, ValidationError) else "カードを開けませんでした。"
+        return JsonResponse({"error": message}, status=400)
+    return JsonResponse({"ok": True, "slot": card.slot, "number": card.number})
+
+
+@staff_member_required
+@require_POST
+def reset(request):
+    reset_game()
+    return JsonResponse({"ok": True})
+
+
+@staff_member_required
+@require_POST
+def set_number_state(request):
+    data = _body(request)
+    try:
+        number = int(data.get("number"))
+        enabled = bool(data.get("enabled"))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "入力が正しくありません。"}, status=400)
+    if not 1 <= number <= 75:
+        return JsonResponse({"error": "番号は1～75です。"}, status=400)
+    obj, _ = BingoNumber.objects.get_or_create(number=number)
+    if not enabled and obj.draws.exists():
+        return JsonResponse({"error": "抽選済み番号は無効化できません。"}, status=400)
+    if not enabled and BingoCard.objects.filter(game=get_game(), number=number, is_revealed=False).exists():
+        return JsonResponse({"error": "現在カードに割り当て中です。先にカードを再配置してください。"}, status=400)
+    obj.enabled = enabled
+    obj.save(update_fields=["enabled"])
+    return JsonResponse({"ok": True})
+
+
+# Spotify now-playing screen (separate from the bingo game)
+import os
+import secrets
+import time
+from urllib.parse import urlencode
+import requests
+from django.conf import settings
+from django.shortcuts import redirect
+from django.urls import reverse
+
+SPOTIFY_AUTHORIZE = "https://accounts.spotify.com/authorize"
+SPOTIFY_TOKEN = "https://accounts.spotify.com/api/token"
+SPOTIFY_API = "https://api.spotify.com/v1"
+
+
+def _spotify_credentials():
+    return (getattr(settings, "SPOTIFY_CLIENT_ID", ""), getattr(settings, "SPOTIFY_CLIENT_SECRET", ""))
+
+
+@never_cache
+def spotify_screensaver(request):
+    client_id, client_secret = _spotify_credentials()
+    connected = bool(request.session.get("spotify_refresh_token"))
+    return render(request, "bingo/spotify_screensaver.html", {
+        "spotify_configured": bool(client_id and client_secret),
+        "spotify_connected": connected,
+    })
+
+
+@never_cache
+def spotify_connect(request):
+    client_id, client_secret = _spotify_credentials()
+    if not client_id or not client_secret:
+        return render(request, "bingo/spotify_screensaver.html", {"spotify_configured": False, "spotify_connected": False})
+    state = secrets.token_urlsafe(24)
+    request.session["spotify_oauth_state"] = state
+    redirect_uri = getattr(settings, "SPOTIFY_REDIRECT_URI", "") or request.build_absolute_uri(reverse("app_bingo:spotify_callback"))
+    params = {
+        "client_id": client_id,
+        "response_type": "code",
+        "redirect_uri": redirect_uri,
+        "scope": "user-read-currently-playing user-read-playback-state",
+        "state": state,
+        "show_dialog": "true",
+    }
+    return redirect(SPOTIFY_AUTHORIZE + "?" + urlencode(params))
+
+
+@never_cache
+def spotify_callback(request):
+    if request.GET.get("error"):
+        return redirect("app_bingo:spotify_screensaver")
+    state = request.GET.get("state", "")
+    expected = request.session.pop("spotify_oauth_state", "")
+    code = request.GET.get("code", "")
+    if not state or not secrets.compare_digest(state, expected) or not code:
+        return JsonResponse({"error": "Spotify認証を確認できませんでした。もう一度接続してください。"}, status=400)
+    client_id, client_secret = _spotify_credentials()
+    redirect_uri = getattr(settings, "SPOTIFY_REDIRECT_URI", "") or request.build_absolute_uri(reverse("app_bingo:spotify_callback"))
+    try:
+        response = requests.post(SPOTIFY_TOKEN, data={
+            "grant_type": "authorization_code", "code": code,
+            "redirect_uri": redirect_uri, "client_id": client_id,
+            "client_secret": client_secret,
+        }, timeout=15)
+        response.raise_for_status()
+        token_data = response.json()
+        request.session["spotify_access_token"] = token_data["access_token"]
+        request.session["spotify_token_expires_at"] = int(time.time()) + int(token_data.get("expires_in", 3600))
+        if token_data.get("refresh_token"):
+            request.session["spotify_refresh_token"] = token_data["refresh_token"]
+    except (requests.RequestException, KeyError, ValueError):
+        return JsonResponse({"error": "Spotifyのトークン取得に失敗しました。Client ID・Secret・Redirect URIを確認してください。"}, status=502)
+    return redirect("app_bingo:spotify_screensaver")
+
+
+def _spotify_access_token(request):
+    token = request.session.get("spotify_access_token")
+    expires_at = int(request.session.get("spotify_token_expires_at", 0))
+    if token and time.time() < expires_at - 60:
+        return token
+    refresh_token = request.session.get("spotify_refresh_token")
+    client_id, client_secret = _spotify_credentials()
+    if not refresh_token or not client_id or not client_secret:
+        return None
+    try:
+        response = requests.post(SPOTIFY_TOKEN, data={
+            "grant_type": "refresh_token", "refresh_token": refresh_token,
+            "client_id": client_id, "client_secret": client_secret,
+        }, timeout=15)
+        response.raise_for_status()
+        data = response.json()
+        request.session["spotify_access_token"] = data["access_token"]
+        request.session["spotify_token_expires_at"] = int(time.time()) + int(data.get("expires_in", 3600))
+        if data.get("refresh_token"):
+            request.session["spotify_refresh_token"] = data["refresh_token"]
+        return data["access_token"]
+    except (requests.RequestException, KeyError, ValueError):
+        return None
+
+
+@never_cache
+@require_GET
+def spotify_now_playing(request):
+    token = _spotify_access_token(request)
+    if not token:
+        return JsonResponse({"connected": False, "playing": False})
+    try:
+        response = requests.get(
+            SPOTIFY_API + "/me/player/currently-playing",
+            headers={"Authorization": "Bearer " + token}, timeout=12,
+        )
+        if response.status_code == 204:
+            return JsonResponse({"connected": True, "playing": False})
+        if response.status_code == 401:
+            request.session.pop("spotify_access_token", None)
+            return JsonResponse({"connected": False, "playing": False, "error": "再接続が必要です"})
+        response.raise_for_status()
+        data = response.json()
+        item = data.get("item") or {}
+        artists = item.get("artists") or []
+        album = item.get("album") or {}
+        images = album.get("images") or []
+        return JsonResponse({
+            "connected": True,
+            "playing": bool(data.get("is_playing")),
+            "track": item.get("name", ""),
+            "artist": ", ".join(a.get("name", "") for a in artists),
+            "album": album.get("name", ""),
+            "image": images[0].get("url", "") if images else "",
+            "url": (item.get("external_urls") or {}).get("spotify", ""),
+            "progress_ms": data.get("progress_ms") or 0,
+            "duration_ms": item.get("duration_ms") or 0,
+        })
+    except (requests.RequestException, ValueError):
+        return JsonResponse({"connected": True, "playing": False, "error": "Spotifyから再生情報を取得できません"})

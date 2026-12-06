@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     'app_smarthome',
     'app_wifi',
     'app_Quoridor',
+    'app_bingo',
     'channels',
     'sslserver',
 ]
@@ -188,3 +189,9 @@ WIFI_SSID = os.getenv("WIFI_SSID", "")
 WIFI_PASSWORD = os.getenv("WIFI_PASSWORD", "")
 WIFI_PROFILE_NAME = os.getenv("WIFI_PROFILE_NAME", "Wi-Fi接続設定")
 WIFI_ENCRYPTION_TYPE = os.getenv("WIFI_ENCRYPTION_TYPE", "Any")
+
+
+# Spotify OAuth (configured through the server-side .env file)
+SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID", "")
+SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET", "")
+SPOTIFY_REDIRECT_URI = os.getenv("SPOTIFY_REDIRECT_URI", "")
