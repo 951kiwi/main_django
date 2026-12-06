@@ -36,12 +36,13 @@
   </section>
 </div><div class="tv-header-right"><time id="tv-clock" class="tv-clock" aria-label="現在時刻">--:--:--</time><div id="mode-label" class="mode-pill">READY</div></div></header>
   <div class="game-stage">
-  <section id="pinball-panel" class="pinball-panel hidden">
-    <div><small>PINBALL RANGE</small><strong id="pinball-range">1 - 15</strong></div>
-    <canvas id="pinball-canvas" width="900" height="300"></canvas>
-    <div id="pinball-slots" class="pinball-slots" aria-label="1から15の番号ボックス"></div>
-    <button id="pinball-start" class="action-button">START PINBALL</button>
-    <strong id="pinball-result" class="pinball-result">READY</strong>
+  <section id="pinball-panel" class="pinball-panel hidden" aria-label="ピンボール抽選台">
+    <div class="pinball-heading"><small>PINBALL DROP · 1–15</small><strong id="pinball-range">1 – 15</strong><span id="pinball-result">玉を落とすキー 1〜5</span></div>
+    <div class="pinball-machine">
+      <canvas id="pinball-canvas" width="600" height="900" aria-label="玉が動くピンボール台"></canvas>
+      <div id="pinball-slots" class="pinball-slots" aria-label="1から15の番号ポケット"></div>
+    </div>
+    <div class="pinball-controls">テンキー <b>1</b> <b>2</b> <b>3</b> <b>4</b> <b>5</b> のどれかを押すと玉が落下</div>
   </section>
   <section id="half-panel" class="half-panel hidden"><small>抽選対象範囲</small><strong id="half-range-label">1–35</strong><span>範囲は管理者ページで設定されています</span></section>
   <section id="cards" class="cards">
@@ -64,6 +65,6 @@
 {% endblock %}
 {% block scripts %}
 <script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
-<script src="/static/bingo/js/tv.js?v=20261206-5" defer></script>
+<script src="/static/bingo/js/tv.js?v=20261206-7" defer></script>
 <script src="/static/bingo/js/spotify-screensaver.js?v=20261206-5" defer></script>
 {% endblock %}
