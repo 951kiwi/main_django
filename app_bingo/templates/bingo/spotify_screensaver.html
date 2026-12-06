@@ -5,7 +5,10 @@
 <main class="music-screen">
   <header class="music-topbar">
     <div class="music-brand">NOW PLAYING <span>· MUSIC SCREEN</span></div>
-    <time id="music-clock">--:--</time>
+    <div class="music-topbar-right">
+      <span id="spotify-auth-status" class="spotify-auth-status {% if spotify_connected %}is-connected{% else %}is-disconnected{% endif %}">{% if spotify_connected %}Spotify 認証済み{% else %}Spotify 未認証{% endif %}</span>
+      <time id="music-clock">--:--</time>
+    </div>
   </header>
   <section class="music-content">
     <div class="music-art-wrap" id="music-art-wrap">
@@ -24,11 +27,11 @@
         {% elif not spotify_connected %}
           Spotifyアカウントを接続してください
         {% else %}
-          再生情報を取得しています…
+          認証状態を確認しています…
         {% endif %}
       </div>
-      {% if spotify_configured and not spotify_connected %}
-      <a class="spotify-connect" href="{% url 'app_bingo:spotify_connect' %}">Spotifyを接続</a>
+      {% if spotify_configured %}
+      <a id="spotify-connect" class="spotify-connect" href="{% url 'app_bingo:spotify_connect' %}">{% if spotify_connected %}Spotifyを再認証{% else %}Spotifyを接続{% endif %}</a>
       {% endif %}
     </div>
   </section>
@@ -37,5 +40,5 @@
 {% endblock %}
 {% block scripts %}
 <script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
-<script src="/static/bingo/js/spotify-screensaver.js?v=20261206-1" defer></script>
+<script src="/static/bingo/js/spotify-screensaver.js?v=20261206-2" defer></script>
 {% endblock %}
