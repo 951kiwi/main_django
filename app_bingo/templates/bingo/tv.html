@@ -3,7 +3,7 @@
 {% block body_class %}tv-body{% endblock %}
 {% block content %}
 <main class="tv-shell"><div hidden>{% csrf_token %}</div>
-  <section id="startup-terminal" class="startup-terminal hidden" aria-live="polite">
+  <section id="startup-terminal" class="startup-terminal waiting" aria-live="polite">
     <div class="terminal-window">
       <div class="terminal-top"><span>Microsoft Windows [Version 10.0.19045.0]</span><span>Command Prompt</span></div>
       <div class="terminal-subtitle">CHRISTMAX BINGO GAME - SYSTEM STARTUP</div>
@@ -37,4 +37,4 @@
   <div id="toast" class="toast" aria-live="polite"></div>
 </main>
 {% endblock %}
-{% block scripts %}<script src="/static/bingo/js/tv.js?v=20261203-4" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/bingo/js/tv.js?v=20261206-1" defer></script>{% endblock %}
