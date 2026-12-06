@@ -22,7 +22,11 @@ def admin_page(request):
 @ensure_csrf_cookie
 def tv_page(request):
     get_game()
-    return render(request, "bingo/tv.html")
+    client_id, client_secret = _spotify_credentials()
+    return render(request, "bingo/tv.html", {
+        "spotify_configured": bool(client_id and client_secret),
+        "spotify_connected": bool(request.session.get("spotify_refresh_token")),
+    })
 
 
 @staff_member_required
