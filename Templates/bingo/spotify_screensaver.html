@@ -1,0 +1,44 @@
+{% extends "bingo/base.html" %}
+{% block title %}MUSIC NOW PLAYING{% endblock %}
+{% block body_class %}music-screensaver-body{% endblock %}
+{% block content %}
+<main class="music-screen">
+  <header class="music-topbar">
+    <div class="music-brand">NOW PLAYING <span>· MUSIC SCREEN</span></div>
+    <div class="music-topbar-right">
+      <span id="spotify-auth-status" class="spotify-auth-status {% if spotify_connected %}is-connected{% else %}is-disconnected{% endif %}">{% if spotify_connected %}Spotify 認証済み{% else %}Spotify 未認証{% endif %}</span>
+      <time id="music-clock">--:--</time>
+    </div>
+  </header>
+  <section class="music-content">
+    <div class="music-art-wrap" id="music-art-wrap">
+      <div class="music-art-placeholder" id="music-art-placeholder">♫</div>
+      <img id="music-art" class="music-art" alt="アルバムアートワーク" hidden>
+    </div>
+    <div class="music-info">
+      <div class="music-eyebrow" id="music-state">SPOTIFY CONNECT</div>
+      <h1 id="music-track">Spotifyと接続してください</h1>
+      <p id="music-artist">Windows PCでSpotifyを再生すると曲名が表示されます</p>
+      <p id="music-album" class="music-album"></p>
+      <a id="music-open" class="spotify-attribution" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer">♫ Listen on Spotify</a>
+      <div id="music-message" class="music-message">
+        {% if not spotify_configured %}
+          サーバーの .env にSpotify APIの設定が必要です
+        {% elif not spotify_connected %}
+          Spotifyアカウントを接続してください
+        {% else %}
+          認証状態を確認しています…
+        {% endif %}
+      </div>
+      {% if spotify_configured %}
+      <a id="spotify-connect" class="spotify-connect" href="{% url 'app_bingo:spotify_connect' %}">{% if spotify_connected %}Spotifyを再認証{% else %}Spotifyを接続{% endif %}</a>
+      {% endif %}
+    </div>
+  </section>
+  <footer class="music-footer"><span>SPOTIFY · CURRENTLY PLAYING</span><span id="music-updated">自動更新 10秒</span></footer>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
+<script src="/static/bingo/js/spotify-screensaver.js?v=20261206-2" defer></script>
+{% endblock %}
