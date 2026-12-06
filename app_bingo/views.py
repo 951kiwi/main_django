@@ -7,7 +7,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.db import transaction, IntegrityError
-from .models import BingoGame, BingoNumber, BingoCard
+from .models import BingoGame, BingoNumber, BingoCard, BingoDraw
 from .services import get_game, state_payload, start_next_round, reroll_cards, reveal_card, reset_game
 
 
