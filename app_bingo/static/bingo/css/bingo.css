@@ -138,3 +138,9 @@ body.is-opening:before{content:"";position:fixed;inset:0;z-index:55;background:r
 
 /* Keep the original card's grid space while the zooming card is portaled to the viewport. */
 .playing-card-placeholder{visibility:hidden;pointer-events:none;min-width:0;aspect-ratio:5/7}
+
+
+/* TV stays black until the administrator starts the first round. */
+.startup-terminal.waiting .terminal-window>*{visibility:hidden}
+.startup-terminal.waiting{background:#000}
+.startup-terminal.waiting .terminal-window{background:#000}
