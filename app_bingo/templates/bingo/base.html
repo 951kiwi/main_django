@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}BINGO{% endblock %}</title>
-<link rel="stylesheet" href="/static/bingo/css/bingo.css?v=20261203-4">
+<link rel="stylesheet" href="/static/bingo/css/bingo.css?v=20261203-4">\n{% if request.resolver_match.url_name == "spotify_screensaver" %}<link rel="stylesheet" href="/static/bingo/css/spotify-screensaver.css?v=20261206-1">{% endif %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
 {% block content %}{% endblock %}
