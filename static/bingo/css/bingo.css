@@ -399,3 +399,31 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
  font-size:clamp(26px,3vw,44px);line-height:1.2;
  text-shadow:0 2px 5px #000;font-weight:1000;
 }
+
+
+/* Pinball: keep LAST NUMBER as a compact status pill, not a stretched row. */
+.tv-body[data-mode="pinball"] .last-draw{
+ align-self:center;flex:0 0 auto;width:max-content;min-width:250px;max-width:min(92vw,380px);
+ height:48px;min-height:48px;margin:0 auto;padding:3px 18px;gap:14px;
+ justify-content:center;white-space:nowrap;overflow:hidden;
+}
+.tv-body[data-mode="pinball"] .last-draw small,
+.tv-body[data-mode="pinball"] .last-draw span{font-size:10px;letter-spacing:.08em}
+.tv-body[data-mode="pinball"] .last-draw strong{
+ display:block;flex:0 0 auto;min-width:2ch;text-align:center;
+ font-size:clamp(27px,2.4vw,38px);line-height:1;
+}
+
+/* MODE 3 / はみ出し: enlarge the visible upper part of the segmented number. */
+.tv-body[data-mode="peek"] .card-back .peek-number:not(:empty){
+ position:absolute;top:13%;left:4%;right:4%;z-index:3;
+ display:flex;align-items:flex-start;justify-content:center;gap:.07em;
+ width:92%;height:1.08em;margin:0 auto;padding:10px 8px 0;
+ border-radius:12px;background:rgba(4,10,18,.88);
+ font-size:clamp(68px,8.5vw,138px);line-height:1;
+ clip-path:inset(0 0 49% 0);overflow:hidden;
+ filter:drop-shadow(0 0 9px #27e68b);
+}
+.tv-body[data-mode="peek"] .card-back .peek-number .seg-digit{
+ flex:0 1 .58em;min-width:0;font-size:1em;
+}
