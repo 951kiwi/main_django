@@ -300,3 +300,22 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
  .cards{gap:5px}
  .playing-card{height:100%;width:auto}
 }
+
+
+/* Restore number hints on the card backs for the two prediction modes. */
+.tv-body[data-mode="peek"] .card-back .peek-number{display:flex}
+.tv-body[data-mode="third"] .card-back .candidate-numbers{display:block}
+
+/* Keep the live clock pinned to the physical top-right corner of the TV. */
+.tv-clock{
+ position:fixed;
+ top:12px;
+ right:18px;
+ z-index:120;
+ margin:0;
+}
+
+/* The mode badge remains in the header; only the clock is edge-pinned. */
+@media(max-width:700px){
+ .tv-clock{top:8px;right:10px;font-size:15px}
+}
