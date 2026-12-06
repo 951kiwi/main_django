@@ -183,3 +183,141 @@ def set_number_state(request):
     obj.enabled = enabled
     obj.save(update_fields=["enabled"])
     return JsonResponse({"ok": True})
+
+
+# Spotify now-playing screen (separate from the bingo game)
+import os
+import secrets
+import time
+from urllib.parse import urlencode
+import requests
+from django.conf import settings
+from django.shortcuts import redirect
+from django.urls import reverse
+
+SPOTIFY_AUTHORIZE = "https://accounts.spotify.com/authorize"
+SPOTIFY_TOKEN = "https://accounts.spotify.com/api/token"
+SPOTIFY_API = "https://api.spotify.com/v1"
+
+
+def _spotify_credentials():
+    return (getattr(settings, "SPOTIFY_CLIENT_ID", ""), getattr(settings, "SPOTIFY_CLIENT_SECRET", ""))
+
+
+@never_cache
+def spotify_screensaver(request):
+    client_id, client_secret = _spotify_credentials()
+    connected = bool(request.session.get("spotify_refresh_token"))
+    return render(request, "bingo/spotify_screensaver.html", {
+        "spotify_configured": bool(client_id and client_secret),
+        "spotify_connected": connected,
+    })
+
+
+@never_cache
+def spotify_connect(request):
+    client_id, client_secret = _spotify_credentials()
+    if not client_id or not client_secret:
+        return render(request, "bingo/spotify_screensaver.html", {"spotify_configured": False, "spotify_connected": False})
+    state = secrets.token_urlsafe(24)
+    request.session["spotify_oauth_state"] = state
+    redirect_uri = getattr(settings, "SPOTIFY_REDIRECT_URI", "") or request.build_absolute_uri(reverse("app_bingo:spotify_callback"))
+    params = {
+        "client_id": client_id,
+        "response_type": "code",
+        "redirect_uri": redirect_uri,
+        "scope": "user-read-currently-playing user-read-playback-state",
+        "state": state,
+        "show_dialog": "true",
+    }
+    return redirect(SPOTIFY_AUTHORIZE + "?" + urlencode(params))
+
+
+@never_cache
+def spotify_callback(request):
+    if request.GET.get("error"):
+        return redirect("app_bingo:spotify_screensaver")
+    state = request.GET.get("state", "")
+    expected = request.session.pop("spotify_oauth_state", "")
+    code = request.GET.get("code", "")
+    if not state or not secrets.compare_digest(state, expected) or not code:
+        return JsonResponse({"error": "Spotify認証を確認できませんでした。もう一度接続してください。"}, status=400)
+    client_id, client_secret = _spotify_credentials()
+    redirect_uri = getattr(settings, "SPOTIFY_REDIRECT_URI", "") or request.build_absolute_uri(reverse("app_bingo:spotify_callback"))
+    try:
+        response = requests.post(SPOTIFY_TOKEN, data={
+            "grant_type": "authorization_code", "code": code,
+            "redirect_uri": redirect_uri, "client_id": client_id,
+            "client_secret": client_secret,
+        }, timeout=15)
+        response.raise_for_status()
+        token_data = response.json()
+        request.session["spotify_access_token"] = token_data["access_token"]
+        request.session["spotify_token_expires_at"] = int(time.time()) + int(token_data.get("expires_in", 3600))
+        if token_data.get("refresh_token"):
+            request.session["spotify_refresh_token"] = token_data["refresh_token"]
+    except (requests.RequestException, KeyError, ValueError):
+        return JsonResponse({"error": "Spotifyのトークン取得に失敗しました。Client ID・Secret・Redirect URIを確認してください。"}, status=502)
+    return redirect("app_bingo:spotify_screensaver")
+
+
+def _spotify_access_token(request):
+    token = request.session.get("spotify_access_token")
+    expires_at = int(request.session.get("spotify_token_expires_at", 0))
+    if token and time.time() < expires_at - 60:
+        return token
+    refresh_token = request.session.get("spotify_refresh_token")
+    client_id, client_secret = _spotify_credentials()
+    if not refresh_token or not client_id or not client_secret:
+        return None
+    try:
+        response = requests.post(SPOTIFY_TOKEN, data={
+            "grant_type": "refresh_token", "refresh_token": refresh_token,
+            "client_id": client_id, "client_secret": client_secret,
+        }, timeout=15)
+        response.raise_for_status()
+        data = response.json()
+        request.session["spotify_access_token"] = data["access_token"]
+        request.session["spotify_token_expires_at"] = int(time.time()) + int(data.get("expires_in", 3600))
+        if data.get("refresh_token"):
+            request.session["spotify_refresh_token"] = data["refresh_token"]
+        return data["access_token"]
+    except (requests.RequestException, KeyError, ValueError):
+        return None
+
+
+@never_cache
+@require_GET
+def spotify_now_playing(request):
+    token = _spotify_access_token(request)
+    if not token:
+        return JsonResponse({"connected": False, "playing": False})
+    try:
+        response = requests.get(
+            SPOTIFY_API + "/me/player/currently-playing",
+            headers={"Authorization": "Bearer " + token}, timeout=12,
+        )
+        if response.status_code == 204:
+            return JsonResponse({"connected": True, "playing": False})
+        if response.status_code == 401:
+            request.session.pop("spotify_access_token", None)
+            return JsonResponse({"connected": False, "playing": False, "error": "再接続が必要です"})
+        response.raise_for_status()
+        data = response.json()
+        item = data.get("item") or {}
+        artists = item.get("artists") or []
+        album = item.get("album") or {}
+        images = album.get("images") or []
+        return JsonResponse({
+            "connected": True,
+            "playing": bool(data.get("is_playing")),
+            "track": item.get("name", ""),
+            "artist": ", ".join(a.get("name", "") for a in artists),
+            "album": album.get("name", ""),
+            "image": images[0].get("url", "") if images else "",
+            "url": (item.get("external_urls") or {}).get("spotify", ""),
+            "progress_ms": data.get("progress_ms") or 0,
+            "duration_ms": item.get("duration_ms") or 0,
+        })
+    except (requests.RequestException, ValueError):
+        return JsonResponse({"connected": True, "playing": False, "error": "Spotifyから再生情報を取得できません"})
