@@ -12,6 +12,7 @@
       <div class="music-status-row">
         <span id="spotify-auth-status" class="spotify-auth-status {% if spotify_connected %}is-connected{% else %}is-disconnected{% endif %}">{% if spotify_connected %}SPOTIFY 接続中{% else %}SPOTIFY 未認証{% endif %}</span>
         <span id="music-state" class="music-state">CONNECT</span>
+        {% if spotify_configured %}<a id="spotify-connect" class="spotify-connect" href="{% url 'app_bingo:spotify_connect' %}">{% if spotify_connected %}再認証{% else %}接続{% endif %}</a>{% endif %}
       </div>
       <div class="music-marquee music-track" id="music-track-wrap"><span id="music-track">Spotifyと接続してください</span></div>
       <div class="music-marquee music-artist" id="music-artist-wrap"><span id="music-artist">Windows PCでSpotifyを再生</span></div>
@@ -26,9 +27,6 @@
         {% elif not spotify_connected %}
           {% endif %}
       </div>
-      {% if spotify_configured %}
-      <a id="spotify-connect" class="spotify-connect" href="{% url 'app_bingo:spotify_connect' %}">{% if spotify_connected %}再認証{% else %}Spotifyを接続{% endif %}</a>
-      {% endif %}
     </div>
   </section>
 </main>
