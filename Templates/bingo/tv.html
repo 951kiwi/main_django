@@ -3,6 +3,16 @@
 {% block body_class %}tv-body{% endblock %}
 {% block content %}
 <main class="tv-shell"><div hidden>{% csrf_token %}</div>
+
+  <section id="startup-terminal" class="startup-terminal waiting" aria-live="polite">
+    <div class="terminal-window">
+      <div class="terminal-top"><span>Microsoft Windows [Version 10.0.19045.0]</span><span>Command Prompt</span></div>
+      <div class="terminal-subtitle">CHRISTMAX BINGO GAME - SYSTEM STARTUP</div>
+      <div id="startup-log" class="terminal-log"></div>
+      <div id="startup-status" class="terminal-status">C:\\CHRISTMAX></div>
+    </div>
+  </section>
+  <header class="tv-header"><div class="brand-block"><div class="brand">CHRISTMAX <span>BINGO GAME</span></div>
   <section class="music-card spotify-mini-widget" aria-label="Spotify再生中の曲">
     <div class="music-art-wrap" id="music-art-wrap">
       <div class="music-art-placeholder" id="music-art-placeholder">♫</div>
@@ -10,6 +20,7 @@
     </div>
     <div class="music-info">
       <div class="music-status-row">
+        <button type="button" id="bass-sync" class="bass-sync" aria-pressed="false" title="マイクで低音を検出してウィジェットを弾ませる">BASS OFF</button>
         <span id="spotify-auth-status" class="spotify-auth-status {% if spotify_connected %}is-connected{% else %}is-disconnected{% endif %}">{% if spotify_connected %}SPOTIFY 接続中{% else %}SPOTIFY 未認証{% endif %}</span>
         <span id="music-state" class="music-state">CONNECT</span>
         {% if spotify_configured %}<a id="spotify-connect" class="spotify-connect" href="{% url 'app_bingo:spotify_connect' %}" target="_blank" rel="noopener noreferrer">{% if spotify_connected %}再認証{% else %}接続{% endif %}</a>{% endif %}
@@ -24,15 +35,7 @@
       <div id="music-message" class="music-message"></div>
     </div>
   </section>
-  <section id="startup-terminal" class="startup-terminal waiting" aria-live="polite">
-    <div class="terminal-window">
-      <div class="terminal-top"><span>Microsoft Windows [Version 10.0.19045.0]</span><span>Command Prompt</span></div>
-      <div class="terminal-subtitle">CHRISTMAX BINGO GAME - SYSTEM STARTUP</div>
-      <div id="startup-log" class="terminal-log"></div>
-      <div id="startup-status" class="terminal-status">C:\\CHRISTMAX></div>
-    </div>
-  </section>
-  <header class="tv-header"><div class="brand-block"><div class="brand">CHRISTMAX <span>BINGO GAME</span></div><a class="spotify-launch" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer">♫ Spotifyを開く</a></div><div class="tv-header-right"><time id="tv-clock" class="tv-clock" aria-label="現在時刻">--:--:--</time><div id="mode-label" class="mode-pill">READY</div></div></header>
+<a class="spotify-launch" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer">♫ Spotifyを開く</a></div><div class="tv-header-right"><time id="tv-clock" class="tv-clock" aria-label="現在時刻">--:--:--</time><div id="mode-label" class="mode-pill">READY</div></div></header>
   <div class="game-stage">
   <section id="pinball-panel" class="pinball-panel hidden">
     <div><small>PINBALL RANGE</small><strong id="pinball-range">1 - 15</strong></div>
@@ -46,7 +49,7 @@
     {% for slot in "1234" %}
     <article class="playing-card" data-slot="{{ forloop.counter }}" tabindex="0" role="button" aria-label="カード{{ forloop.counter }}">
       <div class="card-inner">
-        <div class="card-back"><span class="card-index">{{ forloop.counter }}</span><strong class="peek-number"></strong><span class="candidate-numbers"></span><span class="card-pattern">✦</span><small>PRESS {{ forloop.counter }}</small></div>
+        <div class="card-back"><img class="card-back-image" src="/static/bingo/images/{{ forloop.counter }}t.png" alt="カード{{ forloop.counter }}"><span class="card-index">{{ forloop.counter }}</span><strong class="peek-number"></strong><span class="candidate-numbers"></span><span class="card-pattern">✦</span><small>PRESS {{ forloop.counter }}</small></div>
         <div class="card-front"><span class="suit">♠</span><strong class="card-number">?</strong><small>BINGO</small></div>
       </div>
     </article>
@@ -54,7 +57,7 @@
   </section>
   </div>
   <div class="keyboard-hint">テンキー <b>1</b> <b>2</b> <b>3</b> <b>4</b> でカードを開く ／ 1枚開いたら <b>5</b> で次へ</div>
-  <div class="tv-next-row"><button id="next-cards" class="action-button secondary" type="button">次のカードへ（テンキー5）</button></div>
+  <div class="tv-next-row"><button id="next-cards" class="next-card-image-button" type="button" aria-label="次のカードへ（テンキー5）"><img src="/static/bingo/images/5.png" alt="次へ"></button></div>
   <section class="last-draw"><small>LAST NUMBER</small><strong id="last-number">--</strong><span id="draw-count">0 / 75</span></section>
   <section class="history-section"><div class="section-title">BINGO HISTORY <span id="remaining">75 NUMBERS LEFT</span></div><div id="number-board" class="number-board"></div></section>
   <div id="toast" class="toast" aria-live="polite"></div>
