@@ -449,3 +449,33 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
  .tv-body[data-mode="pinball"] .pinball-heading{min-height:22px}
  .tv-body[data-mode="pinball"] .last-draw{min-height:30px;height:30px}
 }
+
+
+/* Ambient six-orb backdrop for special game modes. */
+#mode-orbs{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;opacity:0;transition:opacity .8s ease}
+.tv-body .tv-shell{position:relative;z-index:1}
+.tv-body .startup-terminal{z-index:20}
+
+/* Reload counter sits beside the 5.png control. */
+.tv-next-row{display:flex;align-items:center;justify-content:center;gap:12px}
+.reload-counter{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:48px;padding:4px 9px;border:1px solid #71839b88;border-radius:9px;background:#101b2dcc;line-height:1}
+.reload-counter strong{font-size:clamp(19px,1.7vw,27px);color:#ffe39a;font-weight:1000;font-variant-numeric:tabular-nums}
+.reload-counter small{margin-top:4px;color:#c2d1e4;font-size:8px;letter-spacing:.08em;white-space:nowrap}
+#next-cards:disabled{opacity:.32;filter:grayscale(1);cursor:not-allowed;pointer-events:none}
+
+/* Dramatic re-deal: cards fold away, shuffle, then fly back into their slots. */
+.cards.is-shuffling .playing-card{animation:card-shuffle-out .55s cubic-bezier(.6,0,.8,.2) both!important;pointer-events:none}
+.cards.is-dealing .playing-card{animation:card-shuffle-in .82s cubic-bezier(.16,.85,.25,1.15) both!important}
+.cards.is-dealing .playing-card:nth-child(2){animation-delay:.09s!important}
+.cards.is-dealing .playing-card:nth-child(3){animation-delay:.18s!important}
+.cards.is-dealing .playing-card:nth-child(4){animation-delay:.27s!important}
+@keyframes card-shuffle-out{
+ 0%{opacity:1;transform:translateY(0) rotate(0) scale(1);filter:blur(0)}
+ 45%{opacity:.8;transform:translateY(-24px) rotate(5deg) scale(.9);filter:blur(2px)}
+ 100%{opacity:0;transform:translateY(45px) rotate(-12deg) scale(.45);filter:blur(8px)}
+}
+@keyframes card-shuffle-in{
+ 0%{opacity:0;transform:translateY(-65px) rotate(16deg) scale(.55);filter:blur(8px)}
+ 65%{opacity:1;transform:translateY(8px) rotate(-3deg) scale(1.04);filter:blur(0)}
+ 100%{opacity:1;transform:translateY(0) rotate(0) scale(1)}
+}
