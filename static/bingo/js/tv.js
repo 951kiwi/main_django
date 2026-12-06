@@ -7,6 +7,46 @@
  const csrf=()=>document.cookie.split("; ").find(x=>x.startsWith("csrftoken="))?.split("=")[1]||"";
  const toast=m=>{const e=$("#toast");e.textContent=m;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2200)};
  async function api(url,opt={}){const token=csrf()||document.querySelector("[name=csrfmiddlewaretoken]")?.value||"";const r=await fetch(url,{...opt,headers:{"Content-Type":"application/json","X-CSRFToken":token,...(opt.headers||{})}});const raw=await r.text();let d={};try{d=raw?JSON.parse(raw):{}}catch(_){d={error:raw.slice(0,160)}}if(!r.ok)throw Error(d.error||("通信エラー（HTTP "+r.status+"）"));return d}
+ // Six softly glowing, randomly drifting orbs for special-mode backgrounds.
+ const orbCanvas=document.createElement("canvas");orbCanvas.id="mode-orbs";
+ document.body.insertBefore(orbCanvas,document.body.firstChild);
+ const orbCtx=orbCanvas.getContext("2d");let orbFrame=0,orbMode="default",orbs=[];
+ const orbPalettes={
+  pinball:["#9b6be8","#7955c7","#b58cff","#6546aa","#c6a7ff","#8b72d9"],
+  half:["#36c9a0","#239b89","#6be0bd","#187e78","#8cebd0","#49b6a2"],
+  peek:["#278fd0","#36b5df","#4c83d8","#64d3e8","#256eb8","#83dff0"],
+  third:["#d65b9e","#a94cba","#ef83b8","#854db0","#e66b91","#bb79dc"]
+ };
+ function resizeOrbs(){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  orbCanvas.width=Math.round(innerWidth*dpr);orbCanvas.height=Math.round(innerHeight*dpr);
+  orbCanvas.style.width=innerWidth+"px";orbCanvas.style.height=innerHeight+"px";
+  orbCtx.setTransform(dpr,0,0,dpr,0,0);
+ }
+ function setOrbMode(mode){
+  orbMode=mode||"default";
+  if(orbMode==="default"){orbCanvas.style.opacity="0";orbs=[];return}
+  const colors=orbPalettes[orbMode]||orbPalettes.third;
+  orbs=colors.map(color=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,
+   r:85+Math.random()*105,vx:(Math.random()-.5)*1.05,vy:(Math.random()-.5)*.85,
+   color,phase:Math.random()*6.28}));
+  orbCanvas.style.opacity=".9";
+  if(!orbFrame)drawOrbs();
+ }
+ function drawOrbs(){
+  orbFrame=requestAnimationFrame(drawOrbs);
+  if(orbMode==="default"){orbCtx.clearRect(0,0,innerWidth,innerHeight);return}
+  orbCtx.clearRect(0,0,innerWidth,innerHeight);
+  for(const o of orbs){
+   o.x+=o.vx+Math.sin(o.phase)*.12;o.y+=o.vy+Math.cos(o.phase)*.1;o.phase+=.009;
+   if(o.x<-o.r)o.x=innerWidth+o.r;if(o.x>innerWidth+o.r)o.x=-o.r;
+   if(o.y<-o.r)o.y=innerHeight+o.r;if(o.y>innerHeight+o.r)o.y=-o.r;
+   const g=orbCtx.createRadialGradient(o.x,o.y,0,o.x,o.y,o.r);
+   g.addColorStop(0,o.color+"66");g.addColorStop(.48,o.color+"2c");g.addColorStop(1,o.color+"00");
+   orbCtx.fillStyle=g;orbCtx.beginPath();orbCtx.arc(o.x,o.y,o.r,0,Math.PI*2);orbCtx.fill();
+  }
+ }
+ window.addEventListener("resize",resizeOrbs);resizeOrbs();
  // Special-mode celebration overlay. Lightweight canvas particles; no external assets.
  const fx=document.createElement("canvas");fx.id="fireworks-layer";document.body.appendChild(fx);
  const fxctx=fx.getContext("2d");let particles=[],fxFrame=0;
@@ -32,6 +72,11 @@
  function render(d){
   state=d;
   document.body.dataset.mode=d.mode||"default";
+  if(orbMode!==(d.mode||"default"))setOrbMode(d.mode||"default");
+  const reloadCount=$("#reload-count");
+  if(reloadCount)reloadCount.textContent=d.mode==="default"?"∞":String(d.reloads_remaining??0);
+  const nextButton=$("#next-cards");
+  if(nextButton){const revealedNow=(d.cards||[]).some(c=>c.revealed);nextButton.disabled=!revealedNow&&d.mode!=="default"&&Number(d.reloads_remaining||0)<=0;nextButton.title=nextButton.disabled?"リロード回数がありません":(revealedNow?"次のカードセットへ":"カードを再配置");}
   $("#mode-label").textContent=({default:"DEFAULT",pinball:"MODE 1 · PINBALL",half:"MODE 2 · HALF & HALF",peek:"MODE 3 · PEEK CARD",third:"MODE 4 · 1/3 GAME"})[d.mode]||d.mode;
   $("#pinball-panel").classList.toggle("hidden",d.mode!=="pinball");
   $("#half-panel").classList.toggle("hidden",d.mode!=="half");
@@ -187,10 +232,25 @@
  }
  async function nextCards(){
   if(busy||!state)return;
-  if(!(state.cards||[]).some(c=>c.revealed)){toast("先にカードを1枚開いてください");return}
+  const hasRevealed=(state.cards||[]).some(c=>c.revealed);
+  if(!hasRevealed&&state.mode!=="default"&&Number(state.reloads_remaining||0)<=0){
+   toast("リロード回数がありません");return;
+  }
   busy=true;
-  try{await api("/bingo/api/tv/reroll/",{method:"POST",body:"{}"});await refresh();toast("次のカードを準備しました")}
-  catch(e){toast(e.message);await refresh()}finally{busy=false}
+  const cards=$("#cards");
+  try{
+   cards?.classList.remove("is-dealing");cards?.classList.add("is-shuffling");
+   await sleep(560);
+   const result=await api("/bingo/api/tv/reroll/",{method:"POST",body:"{}"});
+   cards?.classList.remove("is-shuffling");
+   await refresh();
+   cards?.classList.add("is-dealing");
+   setTimeout(()=>cards?.classList.remove("is-dealing"),950);
+   toast(result.advanced?"次のカードセットへ進みました":"カードを再配置しました");
+  }catch(e){
+   cards?.classList.remove("is-shuffling","is-dealing");
+   toast(e.message);await refresh();
+  }finally{busy=false}
  }
  document.querySelectorAll(".playing-card").forEach(e=>e.addEventListener("click",()=>reveal(+e.dataset.slot)));
  window.addEventListener("keydown",e=>{
