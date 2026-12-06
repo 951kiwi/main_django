@@ -3,6 +3,7 @@
 {% block body_class %}tv-body{% endblock %}
 {% block content %}
 <main class="tv-shell"><div hidden>{% csrf_token %}</div>
+  <iframe class="spotify-mini-frame" src="/bingo/screensaver/" title="Spotify 再生中の曲" loading="eager"></iframe>
   <section id="startup-terminal" class="startup-terminal waiting" aria-live="polite">
     <div class="terminal-window">
       <div class="terminal-top"><span>Microsoft Windows [Version 10.0.19045.0]</span><span>Command Prompt</span></div>

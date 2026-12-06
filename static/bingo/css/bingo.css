@@ -274,3 +274,8 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
  .card-pattern{font-size:clamp(28px,7vw,54px)}
  .number-cell{font-size:clamp(8px,2vw,12px)}
 }
+
+
+/* Spotify now-playing mini widget in the top-left corner of the Bingo TV. */
+.spotify-mini-frame{position:fixed;top:14px;left:14px;width:250px;height:100px;border:0;border-radius:13px;z-index:40;background:transparent;overflow:hidden}
+@media(max-width:700px){.spotify-mini-frame{top:6px;left:6px;transform:scale(.82);transform-origin:top left}}
