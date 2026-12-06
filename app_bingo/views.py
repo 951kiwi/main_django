@@ -325,3 +325,33 @@ def spotify_now_playing(request):
         })
     except (requests.RequestException, ValueError):
         return JsonResponse({"connected": True, "playing": False, "error": "Spotifyから再生情報を取得できません"})
+
+
+@require_POST
+def tv_pinball_drop(request):
+    """ピンボールで落ちたポケット番号を実際のビンゴ抽選として記録する。"""
+    data = _body(request)
+    try:
+        number = int(data.get("number"))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "ポケット番号が正しくありません。"}, status=400)
+    if not 1 <= number <= 75:
+        return JsonResponse({"error": "番号は1～75です。"}, status=400)
+    with transaction.atomic():
+        game = BingoGame.objects.select_for_update().get(pk=1)
+        if game.active_mode != "pinball":
+            return JsonResponse({"error": "現在のモードはピンボールではありません。"}, status=400)
+        try:
+            low, high = {"1-15": (1, 15), "16-30": (16, 30), "31-45": (31, 45),
+                         "46-60": (46, 60), "61-75": (61, 75)}[game.pinball_range]
+        except KeyError:
+            low, high = 1, 15
+        if not low <= number <= high:
+            return JsonResponse({"error": "範囲外のポケットです。"}, status=400)
+        number_obj = BingoNumber.objects.select_for_update().filter(number=number, enabled=True).first()
+        if not number_obj:
+            return JsonResponse({"error": "この番号は抽選対象外です。"}, status=400)
+        if BingoDraw.objects.filter(game=game, number=number_obj).exists():
+            return JsonResponse({"error": "そのポケットはすでに埋まっています。"}, status=409)
+        BingoDraw.objects.create(game=game, number=number_obj, card_slot=0, mode="pinball")
+    return JsonResponse({"ok": True, "number": number})
