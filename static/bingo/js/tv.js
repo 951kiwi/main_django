@@ -77,7 +77,7 @@
    }
   }
   $("#last-number").textContent=d.drawn_numbers?.at(-1)??"--";
-  if(d.mode==="pinball"){ensurePinball()}else if(pinballEngine){pinballEngine=null;pinballBusy=false;window.pinballDrop=null}
+  if(d.mode==="pinball"){ensurePinball()}else if(pinballEngine){pinballEngine.stop();pinballEngine=null;pinballBusy=false;window.pinballDrop=null}
   $("#draw-count").textContent=drawn.size+" / 75";
   $("#remaining").textContent=(75-drawn.size)+" NUMBERS LEFT";
  }
@@ -335,7 +335,7 @@
    dropping=true;pinballBusy=true;
    // Preserve the exact horizontal position occupied at the key press.
    vx=rand(-.65,.65);vy=.8;$("#pinball-result").textContent="BALL DROPPING…";
-  }};
+  },stop(){finished=true;cancelAnimationFrame(raf)}};
   window.pinballDrop=()=>{if(pinballEngine&&!pinballBusy)pinballEngine.drop()};
   pinballBusy=false;
  }
