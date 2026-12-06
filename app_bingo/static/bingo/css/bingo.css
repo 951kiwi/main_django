@@ -157,3 +157,35 @@ body.is-opening:before{content:"";position:fixed;inset:0;z-index:55;background:r
 .terminal-success{color:#36e36f!important;font-weight:700}
 .terminal-spinner{display:inline-block;min-width:1em;color:#e8e8e8;font-weight:700}
 .terminal-line{min-height:1.45em}
+
+
+/* Special atmosphere for every non-default game mode. */
+.tv-body[data-mode="default"]{background:#0b1220}
+.tv-body[data-mode="pinball"]{background:radial-gradient(ellipse at 50% 0%,#46306f 0%,#17152f 48%,#080d1b 100%)}
+.tv-body[data-mode="pinball"] .mode-pill{color:#ffe39a;border-color:#b88a43;background:#4a2d5b88;box-shadow:0 0 18px #d69cff44}
+.tv-body[data-mode="pinball"] .brand span{color:#e6b9ff}
+.tv-body[data-mode="half"]{background:radial-gradient(ellipse at 50% 0%,#145d53 0%,#102d36 48%,#07131d 100%)}
+.tv-body[data-mode="half"] .mode-pill{color:#a7ffe0;border-color:#3bc59b;background:#0e574b88;box-shadow:0 0 18px #35c58b44}
+.tv-body[data-mode="half"] .brand span{color:#8cf3c9}
+.tv-body[data-mode="peek"]{background:radial-gradient(ellipse at 50% 0%,#07516b 0%,#102a43 48%,#070d1b 100%)}
+.tv-body[data-mode="peek"] .mode-pill{color:#9af5ff;border-color:#35b9d5;background:#073e5c99;box-shadow:0 0 20px #2edcff55}
+.tv-body[data-mode="peek"] .brand span{color:#75eaff}
+.tv-body[data-mode="third"]{background:radial-gradient(ellipse at 50% 0%,#71314f 0%,#32203e 48%,#100d20 100%)}
+.tv-body[data-mode="third"] .mode-pill{color:#ffd1ed;border-color:#dc72ae;background:#5a214d99;box-shadow:0 0 20px #ff80c655}
+.tv-body[data-mode="third"] .brand span{color:#ff9bd7}
+.tv-body[data-mode]:not([data-mode="default"]) .cards{filter:drop-shadow(0 12px 28px #0008)}
+.tv-body[data-mode]:not([data-mode="default"]) .last-draw{box-shadow:0 0 28px #ffffff12}
+
+/* Reveal zooms the complete TV scene; the card stays in its original grid position. */
+.tv-shell{transform:scale(1);transform-origin:50% 50%;transition:transform 1.65s cubic-bezier(.12,.72,.18,1)}
+.tv-shell.scene-zoom{transform:scale(1.065)}
+body.is-opening:before{z-index:1;background:radial-gradient(ellipse at center,#26385b 0%,#070b16 82%);animation:opening-vignette 1.65s ease both}
+.tv-shell.scene-zoom{position:relative;z-index:2}
+.playing-card.opening{position:relative;z-index:3;filter:drop-shadow(0 0 24px #f6c65bcc);animation:opening-rumble .12s linear infinite}
+.playing-card.opening .card-inner{transition:none}
+.playing-card.opening .card-back{box-shadow:0 0 45px #f6c65b66,0 0 100px #f6c65b33,inset 0 0 35px #ffffff22}
+.history-section{flex:0 0 auto;max-height:20vh}
+.number-board{height:15vh;flex:0 0 15vh}
+.number-cell{font-size:clamp(10px,1.05vw,15px)}
+@media(max-height:850px){.history-section{max-height:18vh}.number-board{height:13vh;flex-basis:13vh}}
+@media(prefers-reduced-motion:reduce){.tv-shell{transition:none}.tv-shell.scene-zoom{transform:none}}
