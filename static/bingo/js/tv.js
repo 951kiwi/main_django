@@ -77,7 +77,7 @@
    }
   }
   $("#last-number").textContent=d.drawn_numbers?.at(-1)??"--";
-  if(d.mode==="pinball"){pinballEngine=null;pinballBusy=false;ensurePinball()}else if(pinballEngine){cancelAnimationFrame(pinballEngine.raf||0);pinballEngine=null;pinballBusy=false;window.pinballDrop=null}
+  if(d.mode==="pinball"){ensurePinball()}else if(pinballEngine){pinballEngine=null;pinballBusy=false;window.pinballDrop=null}
   $("#draw-count").textContent=drawn.size+" / 75";
   $("#remaining").textContent=(75-drawn.size)+" NUMBERS LEFT";
  }
@@ -291,7 +291,7 @@
    ctx.fillStyle="#f6d879";ctx.font="bold 12px sans-serif";ctx.textAlign="center";ctx.fillText("DROP",x,27);
    ctx.shadowBlur=18;ctx.shadowColor="#fff2a8";ctx.fillStyle="#fff7cf";ctx.beginPath();ctx.arc(x,y,ballR,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
   }
-  function animate(){
+  async function animate(){
    if(finished)return;
    if(!dropping){
     x=w/2+Math.sin(t*.035)*(w*.39);y=48;
