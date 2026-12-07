@@ -41,6 +41,7 @@
     <div class="pinball-machine">
       <canvas id="pinball-canvas" width="600" height="900" aria-label="玉が動くピンボール台"></canvas>
       <div id="pinball-slots" class="pinball-slots" aria-label="1から15の番号ポケット"></div>
+      <div id="pinball-result-overlay" class="pinball-result-overlay hidden" aria-live="assertive"><small>抽選番号</small><strong id="pinball-result-number">--</strong><span>テンキー <b>5</b> で次へ</span></div>
     </div>
     <div class="pinball-controls">テンキー <b>1</b> <b>2</b> <b>3</b> <b>4</b> <b>5</b> のどれかを押すと玉が落下</div>
   </section>
@@ -65,6 +66,6 @@
 {% endblock %}
 {% block scripts %}
 <script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
-<script src="/static/bingo/js/tv.js?v=20261206-9" defer></script>
+<script src="/static/bingo/js/tv.js?v=20261207-1" defer></script>
 <script src="/static/bingo/js/spotify-screensaver.js?v=20261206-5" defer></script>
 {% endblock %}
