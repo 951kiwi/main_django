@@ -68,8 +68,12 @@ def start_next_round():
 
 
 @transaction.atomic
-def reroll_cards(consume_reload=True):
+def reroll_cards(consume_reload=True, force_default=False):
     game = BingoGame.objects.select_for_update().get(pk=1)
+    if force_default:
+        game.active_mode = "default"
+        game.reloads_remaining = 0
+        game.save(update_fields=["active_mode", "reloads_remaining", "updated_at"])
     if consume_reload and game.active_mode != "default":
         if game.reloads_remaining <= 0:
             raise ValidationError("このモードのリロード回数を使い切りました。")
