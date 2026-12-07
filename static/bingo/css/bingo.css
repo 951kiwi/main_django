@@ -489,3 +489,40 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
 .pinball-result-overlay span{font-size:clamp(14px,1.5vw,20px);font-weight:800;color:#e4efff}
 @keyframes pinball-result-pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.45) rotate(-8deg)}75%{transform:translate(-50%,-50%) scale(1.08)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 #mode-orbs{transition:opacity .35s ease}
+
+/* Admin dashboard: responsive controls and tappable drawn-state number grid. */
+.admin-number-board{grid-template-columns:repeat(15,minmax(0,1fr))}
+.admin-number{min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 2px}
+.admin-number strong{font-size:clamp(13px,1.25vw,18px);line-height:1.15}
+.admin-number small{font-size:8px;line-height:1;color:#a9bad0;letter-spacing:.04em}
+.admin-number.drawn{background:#146b50;border-color:#2bb786;color:#fff}
+.admin-number.not-drawn{background:#1a293d;border-color:#34465f;color:#dce7f5}
+.number-help{margin:0 0 12px}
+@media(max-width:900px){
+ .admin-shell{padding:18px 16px 36px}
+ .admin-header{align-items:flex-start;gap:12px;flex-wrap:wrap}
+ .admin-grid{grid-template-columns:1fr}
+ .wide{grid-column:auto}
+ .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .stat,.panel{padding:14px}
+ .admin-number-board{grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+ .button-row{flex-wrap:wrap}
+ .button-row>*{flex:1 1 145px}
+}
+@media(max-width:480px){
+ .admin-shell{padding:12px 10px 28px}
+ .admin-header h1{font-size:24px}
+ .admin-header>.action-button{width:100%;text-align:center}
+ .stats-grid{gap:6px}
+ .stat{padding:10px}
+ .stat strong{font-size:25px}
+ .panel{padding:12px}
+ .panel label{font-size:12px}
+ .panel select{font-size:16px;min-height:44px}
+ .admin-number-board{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+ .admin-number{min-height:54px}
+ .admin-number strong{font-size:18px}
+ .admin-number small{font-size:9px}
+ .admin-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .number-help{font-size:12px}
+}
