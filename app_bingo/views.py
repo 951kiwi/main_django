@@ -131,12 +131,14 @@ def tv_reroll(request):
     """未公開なら残りリロードを消費し、公開後なら次のカードセットへ進む。"""
     game = get_game()
     has_revealed = BingoCard.objects.filter(game=game, is_revealed=True).exists()
+    from_pinball = bool(_body(request).get("from_pinball"))
+    advance_to_default = has_revealed or (from_pinball and game.active_mode == "pinball")
     try:
-        game = reroll_cards(consume_reload=not has_revealed)
+        game = reroll_cards(consume_reload=not advance_to_default, force_default=advance_to_default)
     except ValidationError as exc:
         return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
     return JsonResponse({"ok": True, "reloads_remaining": game.reloads_remaining,
-                         "advanced": has_revealed})
+                         "advanced": advance_to_default})
 
 
 @staff_member_required
