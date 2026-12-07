@@ -173,22 +173,28 @@ def reset(request):
 @staff_member_required
 @require_POST
 def set_number_state(request):
+    """管理画面から抽選履歴を手動で追加・取り消しする。"""
     data = _body(request)
     try:
         number = int(data.get("number"))
-        enabled = bool(data.get("enabled"))
+        drawn = data.get("drawn")
+        if not isinstance(drawn, bool):
+            raise ValueError
     except (TypeError, ValueError):
-        return JsonResponse({"error": "入力が正しくありません。"}, status=400)
+        return JsonResponse({"error": "番号または抽選状態が正しくありません。"}, status=400)
     if not 1 <= number <= 75:
         return JsonResponse({"error": "番号は1～75です。"}, status=400)
-    obj, _ = BingoNumber.objects.get_or_create(number=number)
-    if not enabled and obj.draws.exists():
-        return JsonResponse({"error": "抽選済み番号は無効化できません。"}, status=400)
-    if not enabled and BingoCard.objects.filter(game=get_game(), number=number, is_revealed=False).exists():
-        return JsonResponse({"error": "現在カードに割り当て中です。先にカードを再配置してください。"}, status=400)
-    obj.enabled = enabled
-    obj.save(update_fields=["enabled"])
-    return JsonResponse({"ok": True})
+    game = get_game()
+    number_obj, _ = BingoNumber.objects.get_or_create(number=number)
+    if drawn:
+        BingoDraw.objects.get_or_create(
+            game=game,
+            number=number_obj,
+            defaults={"card_slot": 0, "mode": game.active_mode},
+        )
+    else:
+        BingoDraw.objects.filter(game=game, number=number_obj).delete()
+    return JsonResponse({"ok": True, "number": number, "drawn": drawn})
 
 
 # Spotify now-playing screen (separate from the bingo game)
