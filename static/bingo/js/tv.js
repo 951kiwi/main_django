@@ -144,7 +144,7 @@
   const started=performance.now(),terminal=$("#startup-terminal"),log=$("#startup-log"),status=$("#startup-status");
   const line=(command,result="",success=false)=>{
    const el=document.createElement("div");el.className="terminal-line";
-   const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="C:\\CHRISTMAX>";
+   const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="root@christmax-bingo:~#";
    const cmd=document.createElement("span");cmd.textContent=" "+command;
    const out=document.createElement("span");out.className="terminal-result"+(success?" terminal-success":"");out.textContent=result;
    el.append(prompt,cmd,out);log.appendChild(el);log.scrollTop=log.scrollHeight;
@@ -152,7 +152,7 @@
   terminal.classList.remove("hidden","terminal-finish");
   terminal.classList.add("waiting");
   log.innerHTML="";
-  status.textContent="C:\\CHRISTMAX>";
+  status.textContent="root@christmax-bingo:~#";
   try{
    const initial=await api("/bingo/api/tv/state/");
    const initialRound=Number(initial.round_number||0);
@@ -164,7 +164,7 @@
    }
    terminal.classList.remove("waiting");
    status.textContent="";
-   line("start christmax_bingo.exe --round "+data.round_number+" --mode "+data.mode,"[ADMIN START]",true);
+   line("python manage.py start_bingo --round "+data.round_number+" --mode "+data.mode,"[ADMIN START]",true);
    await sleep(180);
    // These are presentation checks: a browser cannot directly verify physical HDMI,
    // Wi-Fi radio or speaker hardware, so report the browser-visible environment as loaded.
@@ -173,13 +173,13 @@
     ["DISPLAY","Display resolution "+window.screen.width+"x"+window.screen.height],
     ["HDMI","External display session"],
     ["WIFI","Browser network connection"],
-    ["NETWORK","Online connection / Django API"],
-    ["PC INFO",(navigator.platform||"PC")+" / "+(navigator.userAgentData?.platform||navigator.platform||"Browser")]
+    ["NETWORK","nginx reverse proxy / Django API"],
+    ["SERVER","Ubuntu Linux · nginx · gunicorn · Django"]
    ];
    const spinner=["|","/","-","\\","|"];
    for(const [name,detail] of checks){
     const row=document.createElement("div");row.className="terminal-line";
-    const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="C:\\CHRISTMAX>";
+    const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="root@christmax-bingo:~#";
     const cmd=document.createElement("span");cmd.textContent=" Loading "+name+" ";
     const spin=document.createElement("span");spin.className="terminal-spinner";
     row.append(prompt,cmd,spin);log.appendChild(row);
@@ -192,7 +192,7 @@
     row.appendChild(result);log.scrollTop=log.scrollHeight;
    }
    const phases=["SYSTEM CHECK","DISPLAY CHECK","NETWORK CHECK","DJANGO CHECK","DATABASE CHECK","GAME CONFIG","CARD MANAGER","NUMBER MANAGER","DRAW HISTORY","INPUT DEVICE","KEYBOARD MAP","ANIMATION ENGINE","SOUND ENGINE","FIREWORKS ENGINE","LAYOUT ENGINE","FONT LOADER","ASSET LOADER","CACHE CHECK","FINAL CHECK","GAME START"];
-   const actions=[["echo Initializing subsystem","OK"],["dir /b","FILES FOUND"],["set STATUS=READY",""],["echo Checking module","PASS"],["call scripts\\check_module.bat","0"],["ping 127.0.0.1 -n 1","Reply: time<1ms TTL=128"],["echo Loading configuration","DONE"],["echo Verifying resources","OK"],["type config\\system.ini","[VALID]"],["echo Module completed",""]];
+   const actions=[["echo Initializing subsystem","OK"],["ls -1","FILES FOUND"],["export STATUS=READY",""],["echo Checking module","PASS"],["python manage.py check","System check identified no issues"],["ping -c 1 127.0.0.1","1 packets transmitted, 1 received"],["echo Loading configuration","DONE"],["echo Verifying resources","OK"],["cat config/system.ini","[VALID]"],["echo Module completed",""]];
    const commands=[];
    for(let p=0;p<phases.length;p++){
     commands.push(["echo ===== "+phases[p]+" =====",""]);
@@ -203,18 +203,18 @@
    }
    commands.splice(68,0,["echo Connecting to Django application...",""],["curl -s /bingo/api/tv/state/",""]);
    for(let i=0;i<commands.length;i++){line(commands[i][0],commands[i][1]);await sleep(8)}
-   line("type game_state.json","[DB OK] game / cards / draw history loaded",true);
-   line("start christmax_bingo.exe","SYSTEM READY",true);
+   line("cat game_state.json","[DB OK] game / cards / draw history loaded",true);
+   line("systemctl status gunicorn --no-pager","SYSTEM READY · nginx / gunicorn / Django",true);
    await sleep(Math.max(0,3300-(performance.now()-started)));
    render(data);
-   status.textContent="C:\\CHRISTMAX>";
+   status.textContent="root@christmax-bingo:~#";
    terminal.classList.add("terminal-finish");await sleep(220);terminal.classList.add("hidden");
    terminal.classList.remove("waiting","terminal-finish");
    setInterval(refresh,1800);
   }catch(e){
    terminal.classList.remove("waiting");
    line("ERROR: "+e.message,"[FAILED]");
-   status.textContent="C:\\CHRISTMAX>";
+   status.textContent="root@christmax-bingo:~#";
    await sleep(2200);
    terminal.classList.add("waiting");
   }
@@ -240,13 +240,11 @@
   busy=true;
   const cards=$("#cards");
   try{
-   cards?.classList.remove("is-dealing");cards?.classList.add("is-shuffling");
-   await sleep(560);
+   cards?.classList.remove("is-shuffling","is-dealing");
    const result=await api("/bingo/api/tv/reroll/",{method:"POST",body:JSON.stringify({from_pinball:fromPinball})});
-   cards?.classList.remove("is-shuffling");
    if(fromPinball)pinballResultNumber=null;
    await refresh();
-   cards?.classList.add("is-dealing");
+   if(cards){void cards.offsetWidth;cards.classList.add("is-dealing");}
    setTimeout(()=>cards?.classList.remove("is-dealing"),950);
    toast(result.advanced?"次のカードセットへ進みました":"カードを再配置しました");
   }catch(e){
