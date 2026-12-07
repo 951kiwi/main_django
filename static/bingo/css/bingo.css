@@ -479,3 +479,13 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
  65%{opacity:1;transform:translateY(8px) rotate(-3deg) scale(1.04);filter:blur(0)}
  100%{opacity:1;transform:translateY(0) rotate(0) scale(1)}
 }
+
+/* Pinball result: freeze the machine and announce the pocket in the center. */
+.pinball-machine{position:relative}
+.pinball-result-overlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:min(72%,390px);min-height:220px;padding:24px;border:2px solid #ffe08a;border-radius:24px;background:radial-gradient(circle at 50% 25%,#354d75f2,#101a31f5 72%);box-shadow:0 0 55px #ffcf5b88,inset 0 0 30px #8bc8ff33;text-align:center;backdrop-filter:blur(8px);animation:pinball-result-pop .5s cubic-bezier(.16,.9,.25,1.2) both}
+.pinball-result-overlay.hidden{display:none!important}
+.pinball-result-overlay small{font-size:clamp(16px,2vw,24px);font-weight:900;letter-spacing:.18em;color:#ffe08a}
+.pinball-result-overlay strong{font-size:clamp(100px,17vw,190px);line-height:.9;font-weight:1000;color:#fff4bd;text-shadow:0 0 18px #ffcb54,0 0 50px #ff9b3d}
+.pinball-result-overlay span{font-size:clamp(14px,1.5vw,20px);font-weight:800;color:#e4efff}
+@keyframes pinball-result-pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.45) rotate(-8deg)}75%{transform:translate(-50%,-50%) scale(1.08)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+#mode-orbs{transition:opacity .35s ease}
