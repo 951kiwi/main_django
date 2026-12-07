@@ -22,11 +22,11 @@
 </section>
 <section class="panel wide">
 <h2>番号管理 <small>1～75</small></h2>
-<div class="number-tools"><input id="add-number" type="number" min="1" max="75" placeholder="番号"><button id="add-number-btn" class="action-button">番号を有効化</button><span class="help">番号を削除すると抽選対象外になります。</span></div>
+<p class="help number-help">番号をタップすると「抽選済み／未抽選」を切り替えられます。抽選履歴を手動で修正できます。</p>
 <div id="admin-number-board" class="admin-number-board"></div>
 </section>
 </div>
 <div id="admin-message" class="toast admin-toast" aria-live="polite"></div>
 </main>
 {% endblock %}
-{% block scripts %}<script src="/static/bingo/js/admin.js?v=20261202-2" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/bingo/js/admin.js?v=20261207-1" defer></script>{% endblock %}
