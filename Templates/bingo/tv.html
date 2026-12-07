@@ -6,7 +6,7 @@
 
   <section id="startup-terminal" class="startup-terminal waiting" aria-live="polite">
     <div class="terminal-window">
-      <div class="terminal-top"><span>Microsoft Windows [Version 10.0.19045.0]</span><span>Command Prompt</span></div>
+      <div class="terminal-top"><span>Ubuntu Linux 24.04 LTS</span><span>Terminal · GNU bash</span></div>
       <div class="terminal-subtitle">CHRISTMAX BINGO GAME - SYSTEM STARTUP</div>
       <div id="startup-log" class="terminal-log"></div>
       <div id="startup-status" class="terminal-status">C:\\CHRISTMAX></div>
@@ -66,6 +66,6 @@
 {% endblock %}
 {% block scripts %}
 <script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
-<script src="/static/bingo/js/tv.js?v=20261207-1" defer></script>
+<script src="/static/bingo/js/tv.js?v=20261207-2" defer></script>
 <script src="/static/bingo/js/spotify-screensaver.js?v=20261206-5" defer></script>
 {% endblock %}
