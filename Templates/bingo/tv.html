@@ -75,13 +75,14 @@
 <script src="/static/bingo/js/spotify-screensaver.js?v=20261213-1" defer></script>
 <script src="/static/bingo/js/participant-tv.js?v=20261213-2" defer></script>
 <script type="module">
-import { BassDetector } from "{% static 'bingo/js/bass-detector.js' %}?v=20261213-4";
+import { BassDetector } from "{% static 'bingo/js/bass-detector.js' %}?v=20261213-5";
 
 const button = document.getElementById("bass-sync");
 const settingsButton = document.getElementById("bass-settings");
 const card = document.querySelector(".spotify-mini-widget");
 
 if (button && settingsButton && card) {
+  const MAX_ZOOM = 0.2;   // メーターの右端（intensity 1）で 1.2 倍
   let smooth = 0;
   const setButton = (label, on) => {
     button.textContent = label;
@@ -96,11 +97,12 @@ if (button && settingsButton && card) {
 
   const bass = new BassDetector({
     defaultSource: "system",   // BASS ON は「PCの音」から。マイクは ⚙ の設定パネルで切り替え
-    onBass: (level) => {
-      smooth = Math.max(level, smooth * 0.84);
-      const pulse = 1 + Math.min(0.105, Math.max(0, smooth - 0.035) * 0.24);
+    // intensity: 遊び以下は 0、メーターの右端で 1。大きさとグローはこれに比例させる
+    onBass: (level, intensity) => {
+      smooth = Math.max(intensity, smooth * 0.84);
+      const pulse = 1 + MAX_ZOOM * smooth;
       card.style.setProperty("--bass-pulse", pulse.toFixed(3));
-      card.style.boxShadow = "0 0 " + Math.round(smooth * 38) + "px rgba(30,215,96," + Math.min(.5, smooth).toFixed(2) + ")";
+      card.style.boxShadow = "0 0 " + Math.round(smooth * 38) + "px rgba(30,215,96," + (smooth * 0.5).toFixed(2) + ")";
     },
     // Called when the share/mic ends outside our button (e.g. Chrome's "共有を停止").
     onStop: () => { resetPulse(); setButton("BASS OFF", false); },
