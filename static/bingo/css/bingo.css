@@ -577,3 +577,18 @@ html:has(body.admin-body){display:block!important;width:100%;height:auto!importa
 body.admin-body{display:block!important;width:100%;height:auto!important;min-height:100vh;min-height:100dvh;max-height:none!important;overflow-x:hidden!important;overflow-y:visible!important;overscroll-behavior-y:auto!important;}
 body.admin-body .admin-shell{display:block;width:100%;height:auto!important;min-height:100vh;max-height:none!important;overflow:visible!important;padding-bottom:max(80px,env(safe-area-inset-bottom));}
 body.admin-body .admin-grid,body.admin-body .participant-panel,body.admin-body .participant-list,body.admin-body .participant-card{overflow:visible!important;max-height:none!important;}
+
+
+/* Participant cards: compact status row with an optional expanded 5x5 detail. */
+.participant-card-status{display:flex;align-items:center;gap:clamp(10px,2vw,22px);flex-wrap:wrap;margin:9px 0 2px;padding:9px 11px;border:1px solid #344a65;border-radius:9px;background:#0a1422;color:#cbd8e8;font-size:13px}
+.participant-card-status span{white-space:nowrap}
+.participant-card-status b{color:#ffe08a;font-size:15px;margin-left:3px}
+.participant-card-status .card-detail{margin-left:auto;padding:7px 14px}
+.participant-bingo-grid{display:none}
+.participant-bingo-grid.is-open{display:grid;max-width:390px;margin:12px 0 2px;aspect-ratio:1}
+@media(max-width:600px){
+ .participant-card-status{gap:8px;font-size:12px;padding:8px}
+ .participant-card-status b{font-size:14px}
+ .participant-card-status .card-detail{margin-left:auto}
+ .participant-bingo-grid.is-open{margin:10px auto 2px;max-width:min(100%,340px)}
+}
