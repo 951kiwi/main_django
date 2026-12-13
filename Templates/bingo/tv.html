@@ -72,7 +72,7 @@
 {% endblock %}
 {% block scripts %}
 <script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
-<script src="/static/bingo/js/tv.js?v=20261213-7" defer></script>
+<script src="/static/bingo/js/tv.js?v=20261213-8" defer></script>
 <script src="/static/bingo/js/spotify-screensaver.js?v=20261213-2" defer></script>
 <script src="/static/bingo/js/participant-tv.js?v=20261213-2" defer></script>
 <script type="module">
@@ -154,18 +154,24 @@ if (button && settingsButton && card) {
     return "BASS ERROR";
   };
 
+  // Resolves with { ok, label } once sharing started or the picker was closed (the boot console waits on it).
   const startBass = async () => {
     setButton("…", false);
     try {
       await bass.start();
       setButton("BASS ON", true);
+      return { ok: true, label: "BASS ON" };
     } catch (error) {
       bass.stop({ silent: true });
       resetPulse();
-      setButton(errorLabel(error), false);
+      const label = errorLabel(error);
+      setButton(label, false);
       console.warn("Bass audio error:", error);
+      return { ok: false, label };
     }
   };
+  // Boot console (tv.js) calls this from the numpad-6 key press, which counts as the user gesture.
+  window.bingoBassStart = () => bass.running ? Promise.resolve({ ok: true, label: "BASS ON", already: true }) : startBass();
 
   button.addEventListener("click", () => {
     if (bass.running) { bass.stop({ silent: true }); resetPulse(); setButton("BASS OFF", false); return; }
