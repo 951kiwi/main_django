@@ -23,4 +23,10 @@ urlpatterns = [
     path("api/admin/number/state/", views.set_number_state, name="set_number_state"),
     path("api/tv/reveal/<int:slot>/", views.tv_reveal, name="tv_reveal"),
     path("api/tv/pinball/drop/", views.tv_pinball_drop, name="tv_pinball_drop"),
+    path("api/admin/participants/add/", views.participant_add, name="participant_add"),
+    path("api/admin/participants/<int:participant_id>/delete/", views.participant_delete, name="participant_delete"),
+    path("api/admin/participants/<int:participant_id>/cards/add/", views.participant_card_add, name="participant_card_add"),
+    path("api/admin/participant-cards/<int:card_id>/update/", views.participant_card_update, name="participant_card_update"),
+    path("api/admin/participant-cards/<int:card_id>/delete/", views.participant_card_delete, name="participant_card_delete"),
+
 ]
