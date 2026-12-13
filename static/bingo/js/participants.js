@@ -1,6 +1,7 @@
 (() => {
  const $ = s => document.querySelector(s);
  const expandedCards = new Set();
+ let selectorInteraction = false;
  const csrf = () => document.querySelector("input[name=csrfmiddlewaretoken]")?.value || document.cookie.split("; ").find(x => x.startsWith("csrftoken="))?.split("=")[1] || "";
  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  async function api(url, body) {
@@ -41,7 +42,9 @@
      if(restored) restored.focus({preventScroll:true});
    }
  }
- async function refresh(force=false){if(!force && document.activeElement?.classList?.contains("card-select")) return;try{const r=await fetch("/bingo/api/admin/state/",{cache:"no-store",credentials:"same-origin"});const data=await r.json();if(!r.ok)throw Error(data.error||("HTTP "+r.status));if(!force && document.activeElement?.classList?.contains("card-select")) return;render(data)}catch(e){console.error(e);const status=$("#participant-file-status");if(status)status.textContent="管理データの読み込みに失敗しました: "+e.message}}
+ async function refresh(force=false){if(!force && (selectorInteraction || document.activeElement?.classList?.contains("card-select"))) return;try{const r=await fetch("/bingo/api/admin/state/",{cache:"no-store",credentials:"same-origin"});const data=await r.json();if(!r.ok)throw Error(data.error||("HTTP "+r.status));if(!force && (selectorInteraction || document.activeElement?.classList?.contains("card-select"))) return;render(data)}catch(e){console.error(e);const status=$("#participant-file-status");if(status)status.textContent="管理データの読み込みに失敗しました: "+e.message}}
+ document.addEventListener("pointerdown",e=>{selectorInteraction=!!e.target.closest("#participant-list .card-select");},true);
+ $("#participant-list").addEventListener("change",e=>{if(e.target.matches(".card-select")) selectorInteraction=false;});
  $("#participant-add").onclick=async()=>{try{const name=$("#participant-name").value.trim();if(!name)return;await api("/bingo/api/admin/participants/add/",{name});$("#participant-name").value="";await refresh(true)}catch(e){alert(e.message)}};
  $("#participant-list").addEventListener("click",async e=>{
    const detail=e.target.closest(".card-detail");
