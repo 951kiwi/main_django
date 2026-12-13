@@ -47,3 +47,41 @@ class BingoServiceTests(TestCase):
         self.game.refresh_from_db()
         payload = state_payload(self.game, include_secrets=False)
         self.assertTrue(all("number" not in card for card in payload["cards"]))
+
+
+class TvRerollAfterDrawTests(TestCase):
+    """抽選後はリロード 0 でも DEFAULT の次のカードセットへ進める。"""
+
+    def setUp(self):
+        self.game = get_game()
+
+    def _start(self, mode):
+        self.game.next_mode = mode
+        self.game.save(update_fields=["next_mode"])
+        start_next_round()
+        BingoGame.objects.filter(pk=self.game.pk).update(reloads_remaining=0)
+
+    def test_after_reveal_with_no_reloads_goes_to_default(self):
+        self._start("peek")
+        reveal_card(1)
+        res = self.client.post("/bingo/api/tv/reroll/", "{}", content_type="application/json")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()["advanced"])
+        self.assertEqual(BingoGame.objects.get(pk=self.game.pk).active_mode, "default")
+
+    def test_after_pinball_drop_without_client_flag_goes_to_default(self):
+        self._start("pinball")
+        number = state_payload(BingoGame.objects.get(pk=self.game.pk))["pinball_candidates"][0]
+        drop = self.client.post("/bingo/api/tv/pinball/drop/", '{"number": %d}' % number, content_type="application/json")
+        self.assertEqual(drop.status_code, 200)
+        self.assertTrue(state_payload(BingoGame.objects.get(pk=self.game.pk))["drawn_this_set"])
+        res = self.client.post("/bingo/api/tv/reroll/", "{}", content_type="application/json")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()["advanced"])
+        self.assertEqual(BingoGame.objects.get(pk=self.game.pk).active_mode, "default")
+
+    def test_before_draw_with_no_reloads_is_refused(self):
+        self._start("peek")
+        self.assertFalse(state_payload(BingoGame.objects.get(pk=self.game.pk))["drawn_this_set"])
+        res = self.client.post("/bingo/api/tv/reroll/", "{}", content_type="application/json")
+        self.assertEqual(res.status_code, 400)

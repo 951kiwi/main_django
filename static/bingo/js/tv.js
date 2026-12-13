@@ -76,7 +76,7 @@
   const reloadCount=$("#reload-count");
   if(reloadCount)reloadCount.textContent=d.mode==="default"?"∞":String(d.reloads_remaining??0);
   const nextButton=$("#next-cards");
-  if(nextButton){const revealedNow=(d.cards||[]).some(c=>c.revealed);nextButton.disabled=!revealedNow&&d.mode!=="default"&&Number(d.reloads_remaining||0)<=0;nextButton.title=nextButton.disabled?"リロード回数がありません":(revealedNow?"次のカードセットへ":"カードを再配置");}
+  if(nextButton){const revealedNow=(d.cards||[]).some(c=>c.revealed);nextButton.disabled=!revealedNow&&!d.drawn_this_set&&pinballResultNumber===null&&d.mode!=="default"&&Number(d.reloads_remaining||0)<=0;nextButton.title=nextButton.disabled?"リロード回数がありません":(revealedNow||d.drawn_this_set?"次のカードセットへ":"カードを再配置");}
   $("#mode-label").textContent=({default:"DEFAULT",pinball:"MODE 1 · PINBALL",half:"MODE 2 · HALF & HALF",peek:"MODE 3 · PEEK CARD",third:"MODE 4 · 1/3 GAME"})[d.mode]||d.mode;
   $("#pinball-panel").classList.toggle("hidden",d.mode!=="pinball");
   $("#half-panel").classList.toggle("hidden",d.mode!=="half");
@@ -246,7 +246,8 @@
  async function nextCards(){
   if(busy||!state)return;
   const fromPinball=state.mode==="pinball"&&pinballResultNumber!==null;
-  const hasRevealed=(state.cards||[]).some(c=>c.revealed);
+  // Once a number was drawn from this set (card opened / pinball dropped), going on to DEFAULT needs no reload.
+  const hasRevealed=(state.cards||[]).some(c=>c.revealed)||!!state.drawn_this_set||fromPinball;
   if(!hasRevealed&&state.mode!=="default"&&Number(state.reloads_remaining||0)<=0){
    toast("リロード回数がありません");return;
   }
@@ -270,7 +271,7 @@
  window.addEventListener("keydown",e=>{
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
   const k=e.code.startsWith("Numpad")?e.code.slice(6):e.key;
-  if(state?.mode==="pinball"&&["1","2","3","4","5"].includes(k)){e.preventDefault();if(pinballResultNumber!==null){if(k==="5")nextCards()}else{window.pinballDrop?.()}}
+  if(state?.mode==="pinball"&&["1","2","3","4","5"].includes(k)){e.preventDefault();if(pinballResultNumber!==null||state.drawn_this_set){if(k==="5")nextCards()}else{window.pinballDrop?.()}}
   else if(["1","2","3","4"].includes(k)){e.preventDefault();reveal(+k)}
   else if(e.code==="Numpad5"||k==="5"||e.keyCode===101){e.preventDefault();nextCards()}
  },true);

@@ -10,7 +10,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.db import transaction, IntegrityError
 from .models import BingoGame, BingoNumber, BingoCard, BingoDraw, BingoParticipant, BingoParticipantCard
-from .services import get_game, state_payload, start_next_round, reroll_cards, reveal_card, reset_game
+from .services import get_game, state_payload, start_next_round, reroll_cards, reveal_card, reset_game, drawn_this_set
 
 
 @staff_member_required
@@ -135,11 +135,10 @@ def start_round(request):
 
 @require_POST
 def tv_reroll(request):
-    """未公開なら残りリロードを消費し、公開後なら次のカードセットへ進む。"""
+    """未抽選なら残りリロードを消費し、抽選後（カードを開いた／ピンボールで落とした）ならリロード 0 でも DEFAULT の次のカードセットへ進む。"""
     game = get_game()
-    has_revealed = BingoCard.objects.filter(game=game, is_revealed=True).exists()
     from_pinball = bool(_body(request).get("from_pinball"))
-    advance_to_default = has_revealed or (from_pinball and game.active_mode == "pinball")
+    advance_to_default = drawn_this_set(game) or (from_pinball and game.active_mode == "pinball")
     try:
         game = reroll_cards(consume_reload=not advance_to_default, force_default=advance_to_default)
     except ValidationError as exc:
