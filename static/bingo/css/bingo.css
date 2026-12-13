@@ -592,3 +592,32 @@ body.admin-body .admin-grid,body.admin-body .participant-panel,body.admin-body .
  .participant-card-status .card-detail{margin-left:auto}
  .participant-bingo-grid.is-open{margin:10px auto 2px;max-width:min(100%,340px)}
 }
+
+
+/* TV participant overlay: compact centered cards instead of a full-screen oversized board. */
+#participant-tv{
+ inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);
+ width:min(920px,calc(100vw - 48px));max-height:min(78vh,820px);
+ padding:clamp(14px,2vw,24px);border:1px solid #54708d;border-radius:20px;
+ box-shadow:0 22px 80px #000b;overflow:auto;
+}
+#participant-tv>header{margin-bottom:14px}
+#participant-tv>header strong{font-size:clamp(20px,2vw,34px)}
+#participant-tv-list{grid-template-columns:1fr;gap:10px;max-width:100%}
+#participant-tv-person{min-width:0}
+.participant-tv-person{padding:12px;border-radius:13px}
+.participant-tv-person>header{margin-bottom:8px}
+.participant-tv-person>header strong{font-size:clamp(16px,1.5vw,23px)}
+.participant-tv-person>header span{font-size:clamp(11px,1vw,15px)}
+.participant-tv-cards{display:flex;flex-wrap:wrap;justify-content:center;gap:9px}
+.participant-tv-card{flex:0 1 158px;width:158px;max-width:158px;padding:7px}
+.participant-tv-card-title{font-size:10px;margin-bottom:5px;gap:4px}
+.participant-tv-card-title b{font-size:9px}
+.participant-tv-grid{gap:2px}
+.participant-tv-grid span{font-size:clamp(9px,.8vw,12px);border-radius:3px}
+.participant-tv-grid span.free{font-size:7px}
+@media(max-width:700px){
+ #participant-tv{width:calc(100vw - 24px);max-height:78vh;padding:12px;border-radius:14px}
+ .participant-tv-card{flex-basis: min(31%,145px);width:min(31%,145px);max-width:145px}
+ .participant-tv-cards{gap:6px}
+}
