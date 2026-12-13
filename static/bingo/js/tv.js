@@ -1,6 +1,6 @@
 (() => {
  const $=s=>document.querySelector(s), board=$("#number-board");
- let state=null,busy=false,pinballBusy=false;
+ let state=null,busy=false,pinballBusy=false,pinballResultNumber=null;
  const digitSegments={0:"abcdef",1:"bc",2:"abged",3:"abgcd",4:"fgbc",5:"afgcd",6:"afgecd",7:"abc",8:"abcdefg",9:"abfgcd"};
  const digitMarkup=active=>'<i class="seg-digit">'+"abcdefg".split("").map(seg=>'<b class="seg '+(active.includes(seg)?seg+" on":seg)+'"></b>').join("")+'<b class="seg dp"></b></i>';
  const renderFullNumber=value=>String(value).split("").map(d=>digitMarkup(digitSegments[d]||"")).join("");
@@ -12,10 +12,10 @@
  document.body.insertBefore(orbCanvas,document.body.firstChild);
  const orbCtx=orbCanvas.getContext("2d");let orbFrame=0,orbMode="default",orbs=[];
  const orbPalettes={
-  pinball:["#9b6be8","#7955c7","#b58cff","#6546aa","#c6a7ff","#8b72d9"],
-  half:["#36c9a0","#239b89","#6be0bd","#187e78","#8cebd0","#49b6a2"],
-  peek:["#278fd0","#36b5df","#4c83d8","#64d3e8","#256eb8","#83dff0"],
-  third:["#d65b9e","#a94cba","#ef83b8","#854db0","#e66b91","#bb79dc"]
+  pinball:["#a855f7","#7c3aed","#c084fc","#9333ea","#d946ef","#6d28d9"],
+  half:["#22c55e","#14b8a6","#86efac","#0d9488","#a3e635","#2dd4bf"],
+  peek:["#0ea5e9","#2563eb","#38bdf8","#06b6d4","#60a5fa","#22d3ee"],
+  third:["#ec4899","#a855f7","#fb7185","#c026d3","#f472b6","#8b5cf6"]
  };
  function resizeOrbs(){
   const dpr=Math.min(window.devicePixelRatio||1,2);
@@ -28,7 +28,7 @@
   if(orbMode==="default"){orbCanvas.style.opacity="0";orbs=[];return}
   const colors=orbPalettes[orbMode]||orbPalettes.third;
   orbs=colors.map(color=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,
-   r:85+Math.random()*105,vx:(Math.random()-.5)*1.05,vy:(Math.random()-.5)*.85,
+   r:75+Math.random()*115,vx:(Math.random()-.5)*3.2,vy:(Math.random()-.5)*2.8,
    color,phase:Math.random()*6.28}));
   orbCanvas.style.opacity=".9";
   if(!orbFrame)drawOrbs();
@@ -38,7 +38,7 @@
   if(orbMode==="default"){orbCtx.clearRect(0,0,innerWidth,innerHeight);return}
   orbCtx.clearRect(0,0,innerWidth,innerHeight);
   for(const o of orbs){
-   o.x+=o.vx+Math.sin(o.phase)*.12;o.y+=o.vy+Math.cos(o.phase)*.1;o.phase+=.009;
+   o.x+=o.vx+Math.sin(o.phase)*.12;o.y+=o.vy+Math.cos(o.phase)*.1;o.phase+=.035;
    if(o.x<-o.r)o.x=innerWidth+o.r;if(o.x>innerWidth+o.r)o.x=-o.r;
    if(o.y<-o.r)o.y=innerHeight+o.r;if(o.y>innerHeight+o.r)o.y=-o.r;
    const g=orbCtx.createRadialGradient(o.x,o.y,0,o.x,o.y,o.r);
@@ -122,7 +122,7 @@
    }
   }
   $("#last-number").textContent=d.drawn_numbers?.at(-1)??"--";
-  if(d.mode==="pinball"){ensurePinball()}else if(pinballEngine){pinballEngine.stop();pinballEngine=null;pinballBusy=false;window.pinballDrop=null}
+  if(d.mode==="pinball"){if(pinballResultNumber!==null){showPinballResult(pinballResultNumber)}else{ensurePinball()}}else if(pinballEngine){pinballEngine.stop();pinballEngine=null;pinballBusy=false;window.pinballDrop=null}
   $("#draw-count").textContent=drawn.size+" / 75";
   $("#remaining").textContent=(75-drawn.size)+" NUMBERS LEFT";
  }
@@ -144,7 +144,7 @@
   const started=performance.now(),terminal=$("#startup-terminal"),log=$("#startup-log"),status=$("#startup-status");
   const line=(command,result="",success=false)=>{
    const el=document.createElement("div");el.className="terminal-line";
-   const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="C:\\CHRISTMAX>";
+   const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="root@christmax-bingo:~#";
    const cmd=document.createElement("span");cmd.textContent=" "+command;
    const out=document.createElement("span");out.className="terminal-result"+(success?" terminal-success":"");out.textContent=result;
    el.append(prompt,cmd,out);log.appendChild(el);log.scrollTop=log.scrollHeight;
@@ -152,7 +152,7 @@
   terminal.classList.remove("hidden","terminal-finish");
   terminal.classList.add("waiting");
   log.innerHTML="";
-  status.textContent="C:\\CHRISTMAX>";
+  status.textContent="root@christmax-bingo:~#";
   try{
    const initial=await api("/bingo/api/tv/state/");
    const initialRound=Number(initial.round_number||0);
@@ -164,7 +164,7 @@
    }
    terminal.classList.remove("waiting");
    status.textContent="";
-   line("start christmax_bingo.exe --round "+data.round_number+" --mode "+data.mode,"[ADMIN START]",true);
+   line("python manage.py start_bingo --round "+data.round_number+" --mode "+data.mode,"[ADMIN START]",true);
    await sleep(180);
    // These are presentation checks: a browser cannot directly verify physical HDMI,
    // Wi-Fi radio or speaker hardware, so report the browser-visible environment as loaded.
@@ -173,13 +173,13 @@
     ["DISPLAY","Display resolution "+window.screen.width+"x"+window.screen.height],
     ["HDMI","External display session"],
     ["WIFI","Browser network connection"],
-    ["NETWORK","Online connection / Django API"],
-    ["PC INFO",(navigator.platform||"PC")+" / "+(navigator.userAgentData?.platform||navigator.platform||"Browser")]
+    ["NETWORK","nginx reverse proxy / Django API"],
+    ["SERVER","Ubuntu Linux · nginx · gunicorn · Django"]
    ];
    const spinner=["|","/","-","\\","|"];
    for(const [name,detail] of checks){
     const row=document.createElement("div");row.className="terminal-line";
-    const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="C:\\CHRISTMAX>";
+    const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="root@christmax-bingo:~#";
     const cmd=document.createElement("span");cmd.textContent=" Loading "+name+" ";
     const spin=document.createElement("span");spin.className="terminal-spinner";
     row.append(prompt,cmd,spin);log.appendChild(row);
@@ -192,7 +192,7 @@
     row.appendChild(result);log.scrollTop=log.scrollHeight;
    }
    const phases=["SYSTEM CHECK","DISPLAY CHECK","NETWORK CHECK","DJANGO CHECK","DATABASE CHECK","GAME CONFIG","CARD MANAGER","NUMBER MANAGER","DRAW HISTORY","INPUT DEVICE","KEYBOARD MAP","ANIMATION ENGINE","SOUND ENGINE","FIREWORKS ENGINE","LAYOUT ENGINE","FONT LOADER","ASSET LOADER","CACHE CHECK","FINAL CHECK","GAME START"];
-   const actions=[["echo Initializing subsystem","OK"],["dir /b","FILES FOUND"],["set STATUS=READY",""],["echo Checking module","PASS"],["call scripts\\check_module.bat","0"],["ping 127.0.0.1 -n 1","Reply: time<1ms TTL=128"],["echo Loading configuration","DONE"],["echo Verifying resources","OK"],["type config\\system.ini","[VALID]"],["echo Module completed",""]];
+   const actions=[["echo Initializing subsystem","OK"],["ls -1","FILES FOUND"],["export STATUS=READY",""],["echo Checking module","PASS"],["python manage.py check","System check identified no issues"],["ping -c 1 127.0.0.1","1 packets transmitted, 1 received"],["echo Loading configuration","DONE"],["echo Verifying resources","OK"],["cat config/system.ini","[VALID]"],["echo Module completed",""]];
    const commands=[];
    for(let p=0;p<phases.length;p++){
     commands.push(["echo ===== "+phases[p]+" =====",""]);
@@ -203,18 +203,18 @@
    }
    commands.splice(68,0,["echo Connecting to Django application...",""],["curl -s /bingo/api/tv/state/",""]);
    for(let i=0;i<commands.length;i++){line(commands[i][0],commands[i][1]);await sleep(8)}
-   line("type game_state.json","[DB OK] game / cards / draw history loaded",true);
-   line("start christmax_bingo.exe","SYSTEM READY",true);
+   line("cat game_state.json","[DB OK] game / cards / draw history loaded",true);
+   line("systemctl status gunicorn --no-pager","SYSTEM READY · nginx / gunicorn / Django",true);
    await sleep(Math.max(0,3300-(performance.now()-started)));
    render(data);
-   status.textContent="C:\\CHRISTMAX>";
+   status.textContent="root@christmax-bingo:~#";
    terminal.classList.add("terminal-finish");await sleep(220);terminal.classList.add("hidden");
    terminal.classList.remove("waiting","terminal-finish");
    setInterval(refresh,1800);
   }catch(e){
    terminal.classList.remove("waiting");
    line("ERROR: "+e.message,"[FAILED]");
-   status.textContent="C:\\CHRISTMAX>";
+   status.textContent="root@christmax-bingo:~#";
    await sleep(2200);
    terminal.classList.add("waiting");
   }
@@ -232,6 +232,7 @@
  }
  async function nextCards(){
   if(busy||!state)return;
+  const fromPinball=state.mode==="pinball"&&pinballResultNumber!==null;
   const hasRevealed=(state.cards||[]).some(c=>c.revealed);
   if(!hasRevealed&&state.mode!=="default"&&Number(state.reloads_remaining||0)<=0){
    toast("リロード回数がありません");return;
@@ -239,12 +240,11 @@
   busy=true;
   const cards=$("#cards");
   try{
-   cards?.classList.remove("is-dealing");cards?.classList.add("is-shuffling");
-   await sleep(560);
-   const result=await api("/bingo/api/tv/reroll/",{method:"POST",body:"{}"});
-   cards?.classList.remove("is-shuffling");
+   cards?.classList.remove("is-shuffling","is-dealing");
+   const result=await api("/bingo/api/tv/reroll/",{method:"POST",body:JSON.stringify({from_pinball:fromPinball})});
+   if(fromPinball)pinballResultNumber=null;
    await refresh();
-   cards?.classList.add("is-dealing");
+   if(cards){void cards.offsetWidth;cards.classList.add("is-dealing");}
    setTimeout(()=>cards?.classList.remove("is-dealing"),950);
    toast(result.advanced?"次のカードセットへ進みました":"カードを再配置しました");
   }catch(e){
@@ -256,11 +256,15 @@
  window.addEventListener("keydown",e=>{
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
   const k=e.code.startsWith("Numpad")?e.code.slice(6):e.key;
-  if(state?.mode==="pinball"&&["1","2","3","4","5"].includes(k)){e.preventDefault();window.pinballDrop?.()}
+  if(state?.mode==="pinball"&&["1","2","3","4","5"].includes(k)){e.preventDefault();if(pinballResultNumber!==null){if(k==="5")nextCards()}else{window.pinballDrop?.()}}
   else if(["1","2","3","4"].includes(k)){e.preventDefault();reveal(+k)}
   else if(e.code==="Numpad5"||k==="5"||e.keyCode===101){e.preventDefault();nextCards()}
  },true);
  let pinballEngine=null;
+ function showPinballResult(number){
+  const overlay=$("#pinball-result-overlay");if(overlay){overlay.classList.remove("hidden");$("#pinball-result-number").textContent=String(number)}
+  const hint=$("#pinball-result");if(hint)hint.textContent="抽選結果："+number+" · テンキー5で次のカードへ";
+ }
  function ensurePinball(){
   if(!state||state.mode!=="pinball"||pinballEngine)return;
   const canvas=$("#pinball-canvas");if(!canvas)return;
@@ -379,9 +383,9 @@
      const lane=Math.max(0,Math.min(14,Math.floor((x-21)/pocketW))),n=low+lane;
      if(drawn.has(n)||!available.includes(n)){y=pocketY-18;vy=-Math.max(1.8,Math.abs(vy)*.55);vx+=(Math.random()-.5)*1.8}
      else{
-      finished=true;cancelAnimationFrame(raf);$("#pinball-result").textContent="POCKET "+n+" · BINGO!";
-      try{await api("/bingo/api/tv/pinball/drop/",{method:"POST",body:JSON.stringify({number:n})});pinballEngine=null;await refresh();toast("ピンボール抽選："+n)}
-      catch(e){pinballEngine=null;pinballBusy=false;toast(e.message);await refresh()}
+      finished=true;cancelAnimationFrame(raf);pinballResultNumber=n;showPinballResult(n);
+      try{await api("/bingo/api/tv/pinball/drop/",{method:"POST",body:JSON.stringify({number:n})});await refresh();toast("ピンボール抽選："+n)}
+      catch(e){pinballResultNumber=null;pinballEngine=null;pinballBusy=false;toast(e.message);await refresh()}
       return;
      }
     }

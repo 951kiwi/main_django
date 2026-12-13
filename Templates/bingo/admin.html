@@ -22,11 +22,23 @@
 </section>
 <section class="panel wide">
 <h2>番号管理 <small>1～75</small></h2>
-<div class="number-tools"><input id="add-number" type="number" min="1" max="75" placeholder="番号"><button id="add-number-btn" class="action-button">番号を有効化</button><span class="help">番号を削除すると抽選対象外になります。</span></div>
+<p class="help number-help">番号をタップすると「抽選済み／未抽選」を切り替えられます。抽選履歴を手動で修正できます。</p>
 <div id="admin-number-board" class="admin-number-board"></div>
 </section>
 </div>
+
+<section class="panel wide participant-panel">
+  <h2>参加者・ビンゴカード管理</h2>
+  <p class="help">media/bingo_card.txt のカードを番号で割り当てます。1人最大3枚。テレビ表示をONにしたカードだけテレビに表示します。</p>
+  <div class="participant-add-row">
+    <input id="participant-name" type="text" maxlength="80" placeholder="参加者名">
+    <button id="participant-add" class="action-button accent" type="button">参加者を追加</button>
+  </div>
+  <div id="participant-file-status" class="help"></div>
+  <div id="participant-list" class="participant-list"></div>
+</section>
+
 <div id="admin-message" class="toast admin-toast" aria-live="polite"></div>
 </main>
 {% endblock %}
-{% block scripts %}<script src="/static/bingo/js/admin.js?v=20261202-2" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/bingo/js/admin.js?v=20261207-1" defer></script><script src="/static/bingo/js/participants.js?v=20261213-3" defer></script>{% endblock %}

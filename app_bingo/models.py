@@ -80,3 +80,32 @@ class BingoDraw(models.Model):
 
     def __str__(self):
         return f"{self.number.number} ({self.created_at:%Y-%m-%d %H:%M})"
+
+
+class BingoParticipant(models.Model):
+    name = models.CharField(max_length=80, verbose_name="参加者名")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        verbose_name = "参加者"
+        verbose_name_plural = "参加者"
+
+    def __str__(self):
+        return self.name
+
+
+class BingoParticipantCard(models.Model):
+    participant = models.ForeignKey(BingoParticipant, on_delete=models.CASCADE, related_name="cards", verbose_name="参加者")
+    card_number = models.PositiveIntegerField(verbose_name="カード番号")
+    numbers = models.JSONField(default=list, verbose_name="カード数字")
+    show_on_tv = models.BooleanField(default=False, verbose_name="テレビに表示")
+
+    class Meta:
+        ordering = ["card_number"]
+        constraints = [models.UniqueConstraint(fields=["participant", "card_number"], name="bingo_unique_person_card")]
+        verbose_name = "参加者カード"
+        verbose_name_plural = "参加者カード"
+
+    def __str__(self):
+        return str(self.participant) + " / " + str(self.card_number)

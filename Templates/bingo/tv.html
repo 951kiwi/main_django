@@ -6,7 +6,7 @@
 
   <section id="startup-terminal" class="startup-terminal waiting" aria-live="polite">
     <div class="terminal-window">
-      <div class="terminal-top"><span>Microsoft Windows [Version 10.0.19045.0]</span><span>Command Prompt</span></div>
+      <div class="terminal-top"><span>Ubuntu Linux 24.04 LTS</span><span>Terminal · GNU bash</span></div>
       <div class="terminal-subtitle">CHRISTMAX BINGO GAME - SYSTEM STARTUP</div>
       <div id="startup-log" class="terminal-log"></div>
       <div id="startup-status" class="terminal-status">C:\\CHRISTMAX></div>
@@ -41,6 +41,7 @@
     <div class="pinball-machine">
       <canvas id="pinball-canvas" width="600" height="900" aria-label="玉が動くピンボール台"></canvas>
       <div id="pinball-slots" class="pinball-slots" aria-label="1から15の番号ポケット"></div>
+      <div id="pinball-result-overlay" class="pinball-result-overlay hidden" aria-live="assertive"><small>抽選番号</small><strong id="pinball-result-number">--</strong><span>テンキー <b>5</b> で次へ</span></div>
     </div>
     <div class="pinball-controls">テンキー <b>1</b> <b>2</b> <b>3</b> <b>4</b> <b>5</b> のどれかを押すと玉が落下</div>
   </section>
@@ -60,11 +61,13 @@
   <div class="tv-next-row"><button id="next-cards" class="next-card-image-button" type="button" aria-label="カードを再配置／次のカードへ（テンキー5）"><img src="/static/bingo/images/5.png" alt="次へ"></button><span class="reload-counter" aria-live="polite"><strong id="reload-count">∞</strong><small>RELOAD LEFT</small></span></div>
   <section class="last-draw"><small>LAST NUMBER</small><strong id="last-number">--</strong><span id="draw-count">0 / 75</span></section>
   <section class="history-section"><div class="section-title">BINGO HISTORY <span id="remaining">75 NUMBERS LEFT</span></div><div id="number-board" class="number-board"></div></section>
+  <section id="participant-tv" class="participant-tv hidden" aria-live="polite"><header><small>PLAYER BINGO STATUS</small><strong>参加者ビンゴ状況</strong></header><div id="participant-tv-list" class="participant-tv-list"></div></section>
   <div id="toast" class="toast" aria-live="polite"></div>
 </main>
 {% endblock %}
 {% block scripts %}
 <script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
-<script src="/static/bingo/js/tv.js?v=20261206-9" defer></script>
+<script src="/static/bingo/js/tv.js?v=20261207-2" defer></script>
 <script src="/static/bingo/js/spotify-screensaver.js?v=20261206-5" defer></script>
+<script src="/static/bingo/js/participant-tv.js?v=20261213-2" defer></script>
 {% endblock %}

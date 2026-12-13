@@ -479,3 +479,159 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
  65%{opacity:1;transform:translateY(8px) rotate(-3deg) scale(1.04);filter:blur(0)}
  100%{opacity:1;transform:translateY(0) rotate(0) scale(1)}
 }
+
+/* Pinball result: freeze the machine and announce the pocket in the center. */
+.pinball-machine{position:relative}
+.pinball-result-overlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:min(72%,390px);min-height:220px;padding:24px;border:2px solid #ffe08a;border-radius:24px;background:radial-gradient(circle at 50% 25%,#354d75f2,#101a31f5 72%);box-shadow:0 0 55px #ffcf5b88,inset 0 0 30px #8bc8ff33;text-align:center;backdrop-filter:blur(8px);animation:pinball-result-pop .5s cubic-bezier(.16,.9,.25,1.2) both}
+.pinball-result-overlay.hidden{display:none!important}
+.pinball-result-overlay small{font-size:clamp(16px,2vw,24px);font-weight:900;letter-spacing:.18em;color:#ffe08a}
+.pinball-result-overlay strong{font-size:clamp(100px,17vw,190px);line-height:.9;font-weight:1000;color:#fff4bd;text-shadow:0 0 18px #ffcb54,0 0 50px #ff9b3d}
+.pinball-result-overlay span{font-size:clamp(14px,1.5vw,20px);font-weight:800;color:#e4efff}
+@keyframes pinball-result-pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.45) rotate(-8deg)}75%{transform:translate(-50%,-50%) scale(1.08)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+#mode-orbs{transition:opacity .35s ease}
+
+/* Admin dashboard: responsive controls and tappable drawn-state number grid. */
+.admin-number-board{grid-template-columns:repeat(15,minmax(0,1fr))}
+.admin-number{min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 2px}
+.admin-number strong{font-size:clamp(13px,1.25vw,18px);line-height:1.15}
+.admin-number small{font-size:8px;line-height:1;color:#a9bad0;letter-spacing:.04em}
+.admin-number.drawn{background:#146b50;border-color:#2bb786;color:#fff}
+.admin-number.not-drawn{background:#1a293d;border-color:#34465f;color:#dce7f5}
+.number-help{margin:0 0 12px}
+@media(max-width:900px){
+ .admin-shell{padding:18px 16px 36px}
+ .admin-header{align-items:flex-start;gap:12px;flex-wrap:wrap}
+ .admin-grid{grid-template-columns:1fr}
+ .wide{grid-column:auto}
+ .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .stat,.panel{padding:14px}
+ .admin-number-board{grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+ .button-row{flex-wrap:wrap}
+ .button-row>*{flex:1 1 145px}
+}
+@media(max-width:480px){
+ .admin-shell{padding:12px 10px 28px}
+ .admin-header h1{font-size:24px}
+ .admin-header>.action-button{width:100%;text-align:center}
+ .stats-grid{gap:6px}
+ .stat{padding:10px}
+ .stat strong{font-size:25px}
+ .panel{padding:12px}
+ .panel label{font-size:12px}
+ .panel select{font-size:16px;min-height:44px}
+ .admin-number-board{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+ .admin-number{min-height:54px}
+ .admin-number strong{font-size:18px}
+ .admin-number small{font-size:9px}
+ .admin-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .number-help{font-size:12px}
+}
+
+
+/* Participant bingo management */
+.participant-panel{grid-column:1/-1}
+.participant-add-row{display:flex;gap:8px;align-items:center;margin:12px 0}
+.participant-add-row input,.participant-add-row select{min-width:0;flex:1;padding:11px 12px;border:1px solid #34465f;border-radius:8px;background:#0c1625;color:#fff}
+.participant-list{display:grid;gap:14px;margin-top:14px}
+.participant-card{padding:15px;border:1px solid #34465f;border-radius:12px;background:#0c1727}
+.participant-card>header,.assigned-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.participant-card>header strong{font-size:20px}
+.participant-summary,.status-count{margin-left:12px;color:#f6c65b;font-size:13px;font-weight:800}
+.participant-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}
+.assigned-card{padding:10px;border:1px solid #34465f;border-radius:10px;background:#111f32}
+.assigned-card-head{font-size:12px}
+.assigned-card-head label{display:flex;align-items:center;gap:5px;color:#cbd8e8}
+.participant-bingo-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:10px;aspect-ratio:1}
+.participant-cell{display:grid;place-items:center;min-width:0;border-radius:5px;background:#25354a;color:#dce7f5;font-weight:850;font-size:clamp(13px,1.4vw,19px)}
+.participant-cell.is-marked{background:#167b5b;color:white;box-shadow:inset 0 0 0 1px #4de0a4}
+.participant-cell.is-free{background:#a17a2d;color:#fff5d5;font-size:11px}
+.participant-cell.is-free.is-marked{background:#167b5b}
+@media(max-width:600px){.participant-add-row{align-items:stretch;flex-direction:column}.participant-add-row>*{width:100%}.participant-card{padding:10px}.participant-summary{display:block;margin:5px 0 0}.participant-bingo-grid{max-width:340px;margin:10px auto 0}}
+
+
+/* TV participant status layer, activated by admin card visibility switches */
+.participant-tv{position:fixed;inset:0;z-index:80;padding:3vh 3vw;background:radial-gradient(ellipse at top,#1b3150f5,#070d18f7 78%);overflow:auto;color:#f7f9fc}
+.participant-tv.hidden{display:none!important}
+.participant-tv>header{display:flex;flex-direction:column;align-items:center;gap:5px;margin-bottom:2vh}
+.participant-tv>header small{color:#75d8b0;font-weight:900;letter-spacing:.22em;font-size:clamp(11px,.8vw,16px)}
+.participant-tv>header strong{font-size:clamp(28px,3vw,54px);letter-spacing:.08em}
+.participant-tv-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:18px;max-width:1800px;margin:auto}
+.participant-tv-person{padding:16px;border:1px solid #54708d;border-radius:18px;background:#101d30ed;box-shadow:0 12px 38px #0008}
+.participant-tv-person>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.participant-tv-person>header strong{font-size:clamp(20px,2vw,34px)}
+.participant-tv-person>header span{color:#ffe08a;font-size:clamp(14px,1.3vw,22px);font-weight:900;white-space:nowrap}
+.participant-tv-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.participant-tv-card{min-width:0;padding:10px;border-radius:12px;background:#0a1423;border:1px solid #344a65}
+.participant-tv-card-title{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px;font-size:13px;font-weight:900}
+.participant-tv-card-title b{color:#f6d477;font-size:11px}
+.participant-tv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;aspect-ratio:1}
+.participant-tv-grid span{display:grid;place-items:center;min-width:0;border-radius:5px;background:#273950;color:#e8eff8;font-weight:900;font-size:clamp(13px,1.2vw,20px)}
+.participant-tv-grid span.marked{background:#167b5b;color:#fff;box-shadow:inset 0 0 0 1px #52e1a9}
+.participant-tv-grid span.free{background:#a17a2d;color:#fff5d5;font-size:10px}
+.participant-tv-grid span.free.marked{background:#167b5b}
+@media(max-width:700px){.participant-tv{padding:14px}.participant-tv-list{grid-template-columns:1fr}.participant-tv-person{padding:10px}.participant-tv-person>header{align-items:flex-start;flex-direction:column}.participant-tv-cards{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+
+
+/* Admin page: force document-level vertical scrolling without changing TV fullscreen. */
+html:has(body.admin-body){display:block!important;width:100%;height:auto!important;min-height:100%;overflow-x:hidden!important;overflow-y:scroll!important;}
+body.admin-body{display:block!important;width:100%;height:auto!important;min-height:100vh;min-height:100dvh;max-height:none!important;overflow-x:hidden!important;overflow-y:visible!important;overscroll-behavior-y:auto!important;}
+body.admin-body .admin-shell{display:block;width:100%;height:auto!important;min-height:100vh;max-height:none!important;overflow:visible!important;padding-bottom:max(80px,env(safe-area-inset-bottom));}
+body.admin-body .admin-grid,body.admin-body .participant-panel,body.admin-body .participant-list,body.admin-body .participant-card{overflow:visible!important;max-height:none!important;}
+
+
+/* Participant cards: compact status row with an optional expanded 5x5 detail. */
+.participant-card-status{display:flex;align-items:center;gap:clamp(10px,2vw,22px);flex-wrap:wrap;margin:9px 0 2px;padding:9px 11px;border:1px solid #344a65;border-radius:9px;background:#0a1422;color:#cbd8e8;font-size:13px}
+.participant-card-status span{white-space:nowrap}
+.participant-card-status b{color:#ffe08a;font-size:15px;margin-left:3px}
+.participant-card-status .card-detail{margin-left:auto;padding:7px 14px}
+.participant-bingo-grid{display:none}
+.participant-bingo-grid.is-open{display:grid;max-width:390px;margin:12px 0 2px;aspect-ratio:1}
+@media(max-width:600px){
+ .participant-card-status{gap:8px;font-size:12px;padding:8px}
+ .participant-card-status b{font-size:14px}
+ .participant-card-status .card-detail{margin-left:auto}
+ .participant-bingo-grid.is-open{margin:10px auto 2px;max-width:min(100%,340px)}
+}
+
+
+/* TV participant overlay: compact centered cards instead of a full-screen oversized board. */
+#participant-tv{
+ inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);
+ width:min(920px,calc(100vw - 48px));max-height:min(78vh,820px);
+ padding:clamp(14px,2vw,24px);border:1px solid #54708d;border-radius:20px;
+ box-shadow:0 22px 80px #000b;overflow:auto;
+}
+#participant-tv>header{margin-bottom:14px}
+#participant-tv>header strong{font-size:clamp(20px,2vw,34px)}
+#participant-tv-list{grid-template-columns:1fr;gap:10px;max-width:100%}
+#participant-tv-person{min-width:0}
+.participant-tv-person{padding:12px;border-radius:13px}
+.participant-tv-person>header{margin-bottom:8px}
+.participant-tv-person>header strong{font-size:clamp(16px,1.5vw,23px)}
+.participant-tv-person>header span{font-size:clamp(11px,1vw,15px)}
+.participant-tv-cards{display:flex;flex-wrap:wrap;justify-content:center;gap:9px}
+.participant-tv-card{flex:0 1 158px;width:158px;max-width:158px;padding:7px}
+.participant-tv-card-title{font-size:10px;margin-bottom:5px;gap:4px}
+.participant-tv-card-title b{font-size:9px}
+.participant-tv-grid{gap:2px}
+.participant-tv-grid span{font-size:clamp(9px,.8vw,12px);border-radius:3px}
+.participant-tv-grid span.free{font-size:7px}
+@media(max-width:700px){
+ #participant-tv{width:calc(100vw - 24px);max-height:78vh;padding:12px;border-radius:14px}
+ .participant-tv-card{flex-basis: min(31%,145px);width:min(31%,145px);max-width:145px}
+ .participant-tv-cards{gap:6px}
+}
+
+/* Stable custom card picker for participant management. */
+.participant-add-row{display:flex;align-items:stretch;gap:9px;flex-wrap:wrap}
+.card-picker{position:relative;flex:1 1 220px;min-width:0}
+.card-picker-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:11px 13px;border:1px solid #526985;border-radius:9px;background:#0c1625;color:#fff;text-align:left;font:inherit;cursor:pointer;touch-action:manipulation}
+.card-picker-trigger:hover,.card-picker-trigger[aria-expanded="true"]{border-color:#56a6ff;background:#12243a}
+.card-picker-trigger span{color:#9fcaff}
+.card-picker-menu{position:absolute;z-index:500;left:0;right:0;top:calc(100% + 5px);max-height:min(320px,50vh);overflow-y:auto;padding:6px;border:1px solid #526985;border-radius:10px;background:#101d2e;box-shadow:0 14px 35px #000b}
+.card-picker-menu[hidden]{display:none!important}
+.card-picker-option{display:block;width:100%;padding:10px 12px;border:0;border-radius:6px;background:transparent;color:#f4f7fb;text-align:left;font:inherit;cursor:pointer}
+.card-picker-option:hover,.card-picker-option:focus-visible,.card-picker-option.is-selected{background:#21466c;outline:none}
+.card-picker-empty{display:block;padding:12px;color:#91a1b8;font-size:13px}
+.participant-add-row>.add-person-card{flex:0 0 auto;min-height:44px}
+@media(max-width:600px){.participant-add-row{align-items:stretch}.card-picker{flex-basis:100%}.participant-add-row>.add-person-card{width:100%}}
