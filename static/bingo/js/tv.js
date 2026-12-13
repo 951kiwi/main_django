@@ -153,8 +153,10 @@
   terminal.classList.add("waiting");
   log.innerHTML="";
   status.textContent="root@christmax-bingo:~#";
-  // After the admin starts the game, the boot commands wait for numpad 6 (or the 6 key) before they run.
-  let goPressed=false,waitingForGo=false;
+  // Two ways to run the boot commands:
+  //  - the admin presses 次のゲーム開始 (round number goes up) -> they run automatically
+  //  - numpad 6 (or the 6 key) on the TV -> they run right away with the current game state
+  let goPressed=false,waitingForGo=true;
   const onGoKey=e=>{
    if(!waitingForGo||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
    if(e.code==="Numpad6"||e.key==="6"||e.keyCode===102){e.preventDefault();e.stopImmediatePropagation();goPressed=true}
@@ -163,21 +165,18 @@
   try{
    const initial=await api("/bingo/api/tv/state/");
    const initialRound=Number(initial.round_number||0);
-   let data=null;
+   let data=null,trigger="";
    while(!data){
-    await sleep(800);
+    for(let waited=0;waited<800&&!goPressed;waited+=50)await sleep(50);
     const latest=await api("/bingo/api/tv/state/");
-    if(latest.is_started&&Number(latest.round_number||0)>initialRound)data=latest;
+    if(latest.is_started&&Number(latest.round_number||0)>initialRound){data=latest;trigger="[ADMIN START]"}
+    else if(goPressed){data=latest;trigger="[KEY 6 START]"}
    }
-   terminal.classList.remove("waiting");
-   status.textContent="";
-   line("python manage.py start_bingo --round "+data.round_number+" --mode "+data.mode,"[ADMIN START]",true);
-   status.textContent="root@christmax-bingo:~#";
-   waitingForGo=true;
-   while(!goPressed)await sleep(50);
    waitingForGo=false;
    window.removeEventListener("keydown",onGoKey,true);
+   terminal.classList.remove("waiting");
    status.textContent="";
+   line("python manage.py start_bingo --round "+data.round_number+" --mode "+data.mode,trigger,true);
    await sleep(180);
    // These are presentation checks: a browser cannot directly verify physical HDMI,
    // Wi-Fi radio or speaker hardware, so report the browser-visible environment as loaded.
