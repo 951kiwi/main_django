@@ -67,12 +67,13 @@
   <section class="history-section"><div class="section-title">BINGO HISTORY <span id="remaining">75 NUMBERS LEFT</span></div><div id="number-board" class="number-board"></div></section>
   <section id="participant-tv" class="participant-tv hidden" aria-live="polite"><header><small>PLAYER BINGO STATUS</small><strong>参加者ビンゴ状況</strong></header><div id="participant-tv-list" class="participant-tv-list"></div></section>
   <div id="toast" class="toast" aria-live="polite"></div>
+  <div id="bass-edge" class="bass-edge" aria-hidden="true"></div>
 </main>
 {% endblock %}
 {% block scripts %}
 <script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
-<script src="/static/bingo/js/tv.js?v=20261207-2" defer></script>
-<script src="/static/bingo/js/spotify-screensaver.js?v=20261213-1" defer></script>
+<script src="/static/bingo/js/tv.js?v=20261213-1" defer></script>
+<script src="/static/bingo/js/spotify-screensaver.js?v=20261213-2" defer></script>
 <script src="/static/bingo/js/participant-tv.js?v=20261213-2" defer></script>
 <script type="module">
 import { BassDetector } from "{% static 'bingo/js/bass-detector.js' %}?v=20261213-8";
@@ -80,6 +81,7 @@ import { BassDetector } from "{% static 'bingo/js/bass-detector.js' %}?v=2026121
 const button = document.getElementById("bass-sync");
 const settingsButton = document.getElementById("bass-settings");
 const card = document.querySelector(".spotify-mini-widget");
+const edge = document.getElementById("bass-edge");   // 画面全体の縁の光
 
 if (button && settingsButton && card) {
   const MAX_ZOOM = 0.2;   // メーターの右端（intensity 1）で 1.2 倍
@@ -87,6 +89,7 @@ if (button && settingsButton && card) {
   const HUE_LOW = 290, HUE_HIGH = 70, CENTROID_LOW = 40, CENTROID_HIGH = 300;
   let smooth = 0;
   let hue = 150;
+  let edgeHue = null;
   const setButton = (label, on) => {
     button.textContent = label;
     button.classList.toggle("is-on", on);
@@ -96,6 +99,7 @@ if (button && settingsButton && card) {
     smooth = 0;
     hue = 150;
     card.style.setProperty("--bass-pulse", "1");
+    if (edge) edge.style.opacity = "0";
     card.style.boxShadow = "";
   };
 
@@ -111,6 +115,14 @@ if (button && settingsButton && card) {
       const pulse = 1 + MAX_ZOOM * smooth;
       card.style.setProperty("--bass-pulse", pulse.toFixed(3));
       card.style.boxShadow = "0 0 " + Math.round(smooth * 38) + "px hsla(" + hue.toFixed(0) + ",90%,58%," + (smooth * 0.6).toFixed(2) + ")";
+      if (edge) {
+        // 明るさは opacity だけで動かし（軽い）、色は 3° 以上変わったときだけ塗り直す
+        edge.style.opacity = smooth.toFixed(3);
+        if (edgeHue === null || Math.abs(hue - edgeHue) >= 3) {
+          edgeHue = hue;
+          edge.style.setProperty("--edge-hue", hue.toFixed(0));
+        }
+      }
     },
     // Called when the share/mic ends outside our button (e.g. Chrome's "共有を停止").
     onStop: () => { resetPulse(); setButton("BASS OFF", false); },

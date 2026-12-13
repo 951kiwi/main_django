@@ -17,6 +17,10 @@
   let durationMs = 0;
   let lastProgressAt = 0;
   let isPlaying = false;
+  let inFlight = false;
+  let trackEndTimer = 0;
+  const POLL_MS = 5000;          // 手動スキップなどはこの間隔で拾う
+  const TRACK_END_GRACE_MS = 700; // 曲の終わり予定時刻から少し待って Spotify 側の切り替えを待つ
 
   function setAuthStatus(connected) {
     if (!authStatus) return;
@@ -62,10 +66,19 @@
     renderProgress();
     art.hidden = true;
     placeholder.hidden = false;
-    open.href = "https://open.spotify.com/";
+    if (open) open.href = "https://open.spotify.com/";
     if (message) message.textContent = text || "";
   }
+  // 曲が終わる予定の時刻にもう一度読み込み、次の曲をポーリングを待たずにすぐ表示する
+  function scheduleTrackEnd() {
+    clearTimeout(trackEndTimer);
+    if (!isPlaying || durationMs <= 0) return;
+    const remaining = Math.max(0, durationMs - progressMs);
+    trackEndTimer = setTimeout(refresh, remaining + TRACK_END_GRACE_MS);
+  }
   async function refresh() {
+    if (inFlight) return;
+    inFlight = true;
     try {
       const response = await fetch(endpoint, {cache:"no-store", credentials:"same-origin"});
       if (!response.ok) throw new Error("HTTP " + response.status);
@@ -92,7 +105,8 @@
       lastProgressAt = Date.now();
       isPlaying = true;
       renderProgress();
-      message.textContent = "";
+      scheduleTrackEnd();
+      if (message) message.textContent = "";
       if (data.image) {
         if (art.src !== data.image) art.src = data.image;
         art.hidden = false;
@@ -101,14 +115,18 @@
         art.hidden = true;
         placeholder.hidden = false;
       }
-      open.href = data.url || "https://open.spotify.com/";
+      if (open) open.href = data.url || "https://open.spotify.com/";
     } catch (error) {
       if (message) message.textContent = "Spotify情報を取得できません";
       console.error("Spotify now-playing error:", error);
+    } finally {
+      inFlight = false;
     }
   }
   refresh();
-  window.setInterval(refresh, 10000);
+  window.setInterval(refresh, POLL_MS);
+  // タブが前面に戻ったときもすぐ更新する
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   window.setInterval(renderProgress, 250);
   window.addEventListener("resize", () => {
     if (currentTrack) {

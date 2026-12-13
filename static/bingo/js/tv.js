@@ -153,6 +153,13 @@
   terminal.classList.add("waiting");
   log.innerHTML="";
   status.textContent="root@christmax-bingo:~#";
+  // After the admin starts the game, the boot commands wait for numpad 6 (or the 6 key) before they run.
+  let goPressed=false,waitingForGo=false;
+  const onGoKey=e=>{
+   if(!waitingForGo||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
+   if(e.code==="Numpad6"||e.key==="6"||e.keyCode===102){e.preventDefault();e.stopImmediatePropagation();goPressed=true}
+  };
+  window.addEventListener("keydown",onGoKey,true);
   try{
    const initial=await api("/bingo/api/tv/state/");
    const initialRound=Number(initial.round_number||0);
@@ -165,6 +172,12 @@
    terminal.classList.remove("waiting");
    status.textContent="";
    line("python manage.py start_bingo --round "+data.round_number+" --mode "+data.mode,"[ADMIN START]",true);
+   status.textContent="root@christmax-bingo:~#";
+   waitingForGo=true;
+   while(!goPressed)await sleep(50);
+   waitingForGo=false;
+   window.removeEventListener("keydown",onGoKey,true);
+   status.textContent="";
    await sleep(180);
    // These are presentation checks: a browser cannot directly verify physical HDMI,
    // Wi-Fi radio or speaker hardware, so report the browser-visible environment as loaded.
@@ -212,6 +225,7 @@
    terminal.classList.remove("waiting","terminal-finish");
    setInterval(refresh,1800);
   }catch(e){
+   window.removeEventListener("keydown",onGoKey,true);
    terminal.classList.remove("waiting");
    line("ERROR: "+e.message,"[FAILED]");
    status.textContent="root@christmax-bingo:~#";
