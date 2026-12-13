@@ -61,5 +61,7 @@
    const toggle=e.target.closest(".tv-toggle");if(!toggle)return;
    try{await api("/bingo/api/admin/participant-cards/"+toggle.dataset.id+"/update/",{show_on_tv:toggle.checked});await refresh(true)}catch(err){alert(err.message);toggle.checked=!toggle.checked}
  });
- refresh();setInterval(refresh,5000);
+ // 参加者一覧を定期的に再描画すると、ネイティブselectの選択ポップアップが閉じるため自動ポーリングしない。
+ // 初回表示と、追加・削除・カード操作などの完了時だけ再取得する。
+ refresh();
 })();
