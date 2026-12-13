@@ -1,6 +1,6 @@
 (() => {
  const $ = s => document.querySelector(s);
- const csrf = () => document.cookie.split("; ").find(x => x.startsWith("csrftoken="))?.split("=")[1] || "";
+ const csrf = () => document.querySelector("input[name=csrfmiddlewaretoken]")?.value || document.cookie.split("; ").find(x => x.startsWith("csrftoken="))?.split("=")[1] || "";
  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  async function api(url, body) {
    const r = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":csrf()},body:JSON.stringify(body||{})});
@@ -21,7 +21,7 @@
        (p.cards.length<3?'<div class="participant-add-row"><select class="card-select" data-person="'+p.id+'"><option value="">カード番号を選択</option>'+options+'</select><button class="action-button add-person-card" data-person="'+p.id+'">カード追加</button></div>':'<p class="help">登録上限の3枚です。</p>')+'</article>';
    }).join("") || '<p class="help">参加者はまだ登録されていません。</p>';
  }
- async function refresh(){try{const r=await fetch("/bingo/api/admin/state/",{cache:"no-store"});render(await r.json())}catch(e){console.error(e)}}
+ async function refresh(){try{const r=await fetch("/bingo/api/admin/state/",{cache:"no-store",credentials:"same-origin"});const data=await r.json();if(!r.ok)throw Error(data.error||("HTTP "+r.status));render(data)}catch(e){console.error(e);const status=$("#participant-file-status");if(status)status.textContent="管理データの読み込みに失敗しました: "+e.message}}
  $("#participant-add").onclick=async()=>{try{const name=$("#participant-name").value.trim();if(!name)return;await api("/bingo/api/admin/participants/add/",{name});$("#participant-name").value="";await refresh()}catch(e){alert(e.message)}};
  $("#participant-list").addEventListener("click",async e=>{
    const del=e.target.closest(".participant-delete"),add=e.target.closest(".add-person-card"),cardDel=e.target.closest(".card-delete");
