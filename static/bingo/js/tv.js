@@ -283,41 +283,67 @@
  function ensurePinball(){
   if(!state||state.mode!=="pinball"||pinballEngine)return;
   const canvas=$("#pinball-canvas");if(!canvas)return;
-  const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
   const low=Number((state.pinball_range||"1-15").split("-")[0])||1;
   const drawn=new Set(state.drawn_numbers||[]);
   const available=(state.pinball_candidates||[]).filter(n=>!drawn.has(n));
   if(!available.length){$("#pinball-result").textContent="ALL POCKETS CLEARED";return}
-  const rand=(a,b)=>a+Math.random()*(b-a);
-  // Build the entire cabinet once, before the ball is released.
-  const layout={
-   bumpers:Array.from({length:54},(_,i)=>({
-    x:rand(38,w-38),y:105+Math.floor(i/6)*78+rand(-20,20),
-    r:rand(5.5,8.5),phase:rand(0,Math.PI*2),strength:rand(1.1,2.2)
-   })),
-   mills:Array.from({length:6},(_,i)=>({
-    x:rand(75,w-75),y:165+i*112+rand(-24,24),arm:rand(27,43),
-    angle:rand(0,Math.PI*2),speed:rand(.018,.045)*(Math.random()<.5?-1:1),
-    arms:i%2?3:4
-   })),
-   gates:Array.from({length:14},(_,i)=>({
-    x:rand(35,w-165),y:215+i*43,w:rand(65,145),phase:rand(0,6.28),
-    amp:rand(25,95),speed:rand(.018,.045),tilt:rand(-.24,.24)
-   })),
-   rails:Array.from({length:12},(_,i)=>({
-    x:rand(25,w-145),y:145+i*57+rand(-15,15),len:rand(45,125),
-    slope:rand(-.32,.32),phase:rand(0,6.28),speed:rand(.015,.035)
-   })),
-   platforms:Array.from({length:5},(_,i)=>({
-    x:rand(35,w-160),y:330+i*95+rand(-15,15),width:rand(65,130),
-    phase:rand(0,6.28),speed:rand(.018,.035),amp:rand(35,90)
-   }))
-  };
-  let x=w/2,y=48,vx=0,vy=0,t=0,dropping=false,settling=false,raf=0,finished=false;
-  const ballR=6,pocketY=h-88,pocketW=(w-42)/15;
-  const line=(x1,y1,x2,y2,color,width)=>{
-   ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
-  };
+  // Draw at the canvas's real on-screen size (no stretching), sharp on high-DPI screens.
+  const box=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+  const w=Math.max(320,Math.round(box.width||600)),h=Math.max(420,Math.round(box.height||900));
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+  const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
+  const rand=(a,b)=>a+Math.random()*(b-a),TAU=Math.PI*2;
+  const ballR=7,wall=22,pocketH=Math.min(64,Math.max(46,h*.075)),pocketY=h-pocketH-8,pocketW=(w-wall*2)/15;
+  const top=70,bottom=pocketY-34;
+  const PEG_COLORS=["#ff5d73","#ffd166","#3ee6a0","#7cc8ff"];   // red / gold / green / ice
+  // Layout: a staggered peg field (light random jitter), four spinners and three sliding bars.
+  const spinners=[[.27,.3],[.73,.3],[.5,.55],[.25,.78],[.75,.78]].map(([fx,fy],i)=>({
+   x:wall+fx*(w-wall*2),y:top+fy*(bottom-top),arm:Math.min(44,w*.065),angle:rand(0,TAU),
+   speed:rand(.022,.04)*(i%2?-1:1),arms:i===2?4:3
+  }));
+  const bars=[.18,.45,.66].map((fy,i)=>({y:top+fy*(bottom-top),len:Math.min(120,w*.17),
+   phase:rand(0,TAU),speed:rand(.014,.026),amp:(w-wall*2)*.32,tilt:i%2?.12:-.12}));
+  const pegs=[];const gapX=Math.max(48,w/13),gapY=Math.max(46,(bottom-top)/13);
+  for(let row=0,y=top+20;y<bottom;row++,y+=gapY){
+   for(let x=wall+gapX*(row%2?.5:1);x<w-wall-10;x+=gapX){
+    const px=x+rand(-5,5),py=y+rand(-4,4);
+    if(spinners.some(s=>Math.hypot(px-s.x,py-s.y)<s.arm+18))continue;
+    if(bars.some(b=>Math.abs(py-b.y)<16))continue;
+    pegs.push({x:px,y:py,r:7,color:PEG_COLORS[row%PEG_COLORS.length],hit:-99,strength:rand(1.1,1.8)});
+   }
+  }
+  // Static cabinet (background, walls, pocket frames) is painted once into an offscreen canvas.
+  const bgCanvas=document.createElement("canvas");bgCanvas.width=canvas.width;bgCanvas.height=canvas.height;
+  {const b=bgCanvas.getContext("2d");b.setTransform(dpr,0,0,dpr,0,0);
+   const g=b.createRadialGradient(w/2,h*.28,20,w/2,h*.45,h*.85);g.addColorStop(0,"#23305e");g.addColorStop(.55,"#121a3a");g.addColorStop(1,"#070b1a");
+   b.fillStyle=g;b.fillRect(0,0,w,h);
+   b.strokeStyle="#ffffff08";b.lineWidth=1;   // faint diamond grid
+   for(let i=-h;i<w+h;i+=34){b.beginPath();b.moveTo(i,0);b.lineTo(i+h,h);b.stroke();b.beginPath();b.moveTo(i,0);b.lineTo(i-h,h);b.stroke()}
+   const rail=(x)=>{const rg=b.createLinearGradient(x-5,0,x+5,0);rg.addColorStop(0,"#6d5a9c");rg.addColorStop(.5,"#d9c7ff");rg.addColorStop(1,"#6d5a9c");
+    b.fillStyle=rg;b.beginPath();b.roundRect(x-4,40,8,pocketY-40,4);b.fill()};
+   rail(wall-6);rail(w-wall+6);
+   // launcher lane
+   b.fillStyle="#ffffff0d";b.beginPath();b.roundRect(wall,24,w-wall*2,36,18);b.fill();
+   b.strokeStyle="#ffd16655";b.lineWidth=1.5;b.stroke();
+   // pockets
+   b.fillStyle="#050813";b.fillRect(wall-4,pocketY-6,w-wall*2+8,pocketH+12);
+   for(let i=0;i<15;i++){const n=low+i,filled=drawn.has(n),px=wall+i*pocketW;
+    const pg=b.createLinearGradient(0,pocketY,0,pocketY+pocketH);
+    if(filled){pg.addColorStop(0,"#2a3140");pg.addColorStop(1,"#1a1f2a")}else{pg.addColorStop(0,"#2b2357");pg.addColorStop(1,"#120f2c")}
+    b.fillStyle=pg;b.beginPath();b.roundRect(px+2,pocketY,pocketW-4,pocketH,[4,4,9,9]);b.fill();
+    b.strokeStyle=filled?"#4a5466":"#c9a24f";b.lineWidth=1.5;b.stroke();
+    b.textAlign="center";b.textBaseline="middle";
+    b.font="900 "+Math.round(Math.min(pocketW*.48,pocketH*.42))+"px system-ui,sans-serif";
+    b.fillStyle=filled?"#6b7689":"#ffe9a6";b.shadowColor=filled?"transparent":"#ffb84d";b.shadowBlur=filled?0:8;
+    b.fillText(filled?"✓":String(n),px+pocketW/2,pocketY+pocketH*.55);b.shadowBlur=0;
+   }
+   // pocket divider pins
+   for(let i=0;i<=15;i++){const px=wall+i*pocketW;b.fillStyle="#e9edf7";b.beginPath();b.arc(px,pocketY-4,3,0,TAU);b.fill()}
+  }
+  // A few slow snowflakes for the Christmas feel.
+  const snow=Array.from({length:26},()=>({x:rand(0,w),y:rand(0,h),r:rand(.8,2.2),v:rand(.15,.45),p:rand(0,TAU)}));
+  let x=w/2,y=42,vx=0,vy=0,t=0,dropping=false,raf=0,finished=false,landed=-1;
+  const trail=[];
   const segmentHit=(x1,y1,x2,y2,r)=>{
    const dx=x2-x1,dy=y2-y1,l2=dx*dx+dy*dy;
    const u=Math.max(0,Math.min(1,((x-x1)*dx+(y-y1)*dy)/(l2||1)));
@@ -326,79 +352,67 @@
     const dot=vx*nx+vy*ny;vx=(vx-2*dot*nx)*.78+nx*.8;vy=(vy-2*dot*ny)*.78+ny*.8;
    }
   };
+  const capsule=(x1,y1,x2,y2,width,c1,c2)=>{
+   const g=ctx.createLinearGradient(x1,y1,x2,y2);g.addColorStop(0,c1);g.addColorStop(1,c2);
+   ctx.strokeStyle=g;ctx.lineWidth=width;ctx.lineCap="round";ctx.shadowColor=c1;ctx.shadowBlur=12;
+   ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.shadowBlur=0;
+  };
+  const barAt=b=>{const cx=w/2+Math.sin(t*b.speed+b.phase)*b.amp,dx=b.len/2,dy=dx*b.tilt;return [cx-dx,b.y-dy,cx+dx,b.y+dy]};
+  const armEnd=(m,a)=>{const ang=m.angle+a*TAU/m.arms;return [m.x+Math.cos(ang)*m.arm,m.y+Math.sin(ang)*m.arm]};
   function draw(){
-   ctx.clearRect(0,0,w,h);
-   const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,"#182748");bg.addColorStop(.55,"#101a31");bg.addColorStop(1,"#070c18");ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
-   ctx.strokeStyle="#9bc8ff77";ctx.lineWidth=6;ctx.strokeRect(12,10,w-24,h-20);
-   // Side rails and decorative lane lights
-   line(27,35,27,h-105,"#607ca4",5);line(w-27,35,w-27,h-105,"#607ca4",5);
-   for(let i=0;i<18;i++){ctx.fillStyle=i%2?"#f6c96b":"#70e5ff";ctx.globalAlpha=.45+.35*Math.sin(t*.08+i);ctx.beginPath();ctx.arc(27,55+i*43,2.5,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(w-27,55+i*43,2.5,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
-   // Small dense bumper field
-   for(const p of layout.bumpers){
-    const pulse=1+Math.sin(t*.08+p.phase)*.12;
-    ctx.shadowBlur=8;ctx.shadowColor="#54dfff";ctx.fillStyle="#216b91";ctx.beginPath();ctx.arc(p.x,p.y,p.r*pulse,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
-    ctx.strokeStyle="#b8f5ff";ctx.lineWidth=1.5;ctx.stroke();
+   ctx.clearRect(0,0,w,h);ctx.drawImage(bgCanvas,0,0,w,h);
+   ctx.fillStyle="#ffffff";
+   for(const s of snow){s.y+=s.v;s.x+=Math.sin(t*.01+s.p)*.2;if(s.y>pocketY){s.y=-4;s.x=rand(0,w)}ctx.globalAlpha=.25+.2*Math.sin(t*.03+s.p);ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,TAU);ctx.fill()}
+   ctx.globalAlpha=1;
+   // pegs: glow brighter for a moment after the ball hits them
+   for(const p of pegs){const flash=Math.max(0,1-(t-p.hit)/18);
+    ctx.shadowColor=p.color;ctx.shadowBlur=6+flash*22;
+    ctx.fillStyle=p.color;ctx.globalAlpha=.8+flash*.2;ctx.beginPath();ctx.arc(p.x,p.y,p.r+flash*2.5,0,TAU);ctx.fill();
+    ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.fillStyle="#ffffffcc";ctx.beginPath();ctx.arc(p.x-1.6,p.y-1.8,1.8,0,TAU);ctx.fill();
    }
-   // Six rotating multi-arm spinners
-   for(const m of layout.mills){
-    m.angle+=m.speed;
-    for(let a=0;a<m.arms;a++){const ang=m.angle+a*Math.PI*2/m.arms;
-     line(m.x,m.y,m.x+Math.cos(ang)*m.arm,m.y+Math.sin(ang)*m.arm,"#e6a0ff",5);
-     ctx.fillStyle="#fff0ff";ctx.beginPath();ctx.arc(m.x+Math.cos(ang)*m.arm,m.y+Math.sin(ang)*m.arm,4,0,Math.PI*2);ctx.fill();
-    }
-    ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(m.x,m.y,5,0,Math.PI*2);ctx.fill();
+   for(const b of bars){const [x1,y1,x2,y2]=barAt(b);capsule(x1,y1,x2,y2,8,"#ff7a59","#ffd166")}
+   for(const m of spinners){m.angle+=m.speed;
+    for(let a=0;a<m.arms;a++){const [ex,ey]=armEnd(m,a);capsule(m.x,m.y,ex,ey,6,"#c58bff","#7cc8ff")}
+    const hub=ctx.createRadialGradient(m.x-2,m.y-2,1,m.x,m.y,9);hub.addColorStop(0,"#fff6d0");hub.addColorStop(1,"#d99a2b");
+    ctx.fillStyle=hub;ctx.beginPath();ctx.arc(m.x,m.y,8,0,TAU);ctx.fill();
    }
-   // Fourteen sliding gates and twelve angled deflectors
-   for(const g of layout.gates){const gx=g.x+Math.sin(t*g.speed+g.phase)*g.amp;
-    line(gx,g.y,gx+g.w,g.y+g.w*g.tilt,"#ff927c",4);
-    ctx.fillStyle="#ffd2a8";ctx.beginPath();ctx.arc(gx,g.y,3,0,Math.PI*2);ctx.fill();
-   }
-   for(const r of layout.rails){const rx=r.x+Math.sin(t*r.speed+r.phase)*16;
-    line(rx,r.y,rx+r.len,r.y+r.len*r.slope,"#83e2c3",3);
-   }
-   for(const p of layout.platforms){const px=p.x+Math.sin(t*p.speed+p.phase)*p.amp;
-    line(px,p.y,px+p.width,p.y-4,"#7cf7c5",6);
-   }
-   // Pocket bank
-   ctx.fillStyle="#080f20";ctx.fillRect(20,pocketY,w-40,68);
-   for(let i=0;i<=15;i++){const xx=21+i*pocketW;line(xx,pocketY,xx,pocketY+68,"#9ab4d8",2)}
-   for(let i=0;i<15;i++){const n=low+i,filled=drawn.has(n);
-    ctx.fillStyle=filled?"#4c5a6c":"#1b3853";ctx.fillRect(22+i*pocketW,pocketY+3,pocketW-3,62);
-    ctx.fillStyle=filled?"#aeb9c7":"#f7d77e";ctx.font="bold 17px sans-serif";ctx.textAlign="center";ctx.fillText(filled?"✓":String(n),22+i*pocketW+pocketW/2,pocketY+40);
-   }
-   // Ball launcher indicator and ball
-   ctx.fillStyle="#f6d879";ctx.font="bold 12px sans-serif";ctx.textAlign="center";ctx.fillText("DROP",x,27);
-   ctx.shadowBlur=18;ctx.shadowColor="#fff2a8";ctx.fillStyle="#fff7cf";ctx.beginPath();ctx.arc(x,y,ballR,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+   // landed pocket highlight
+   if(landed>=0){const px=wall+landed*pocketW,a=.5+.5*Math.sin(t*.25);
+    ctx.fillStyle="rgba(255,214,102,"+(.25+.35*a)+")";ctx.beginPath();ctx.roundRect(px+2,pocketY,pocketW-4,pocketH,[4,4,9,9]);ctx.fill()}
+   // launcher hint
+   if(!dropping&&landed<0){ctx.fillStyle="#ffd166";ctx.font="800 12px system-ui,sans-serif";ctx.textAlign="center";ctx.textBaseline="alphabetic";ctx.fillText("▼ DROP",x,22)}
+   // ball trail and ball
+   for(let i=0;i<trail.length;i++){const [tx,ty]=trail[i],k=(i+1)/trail.length;
+    ctx.fillStyle="rgba(255,236,170,"+(k*.35)+")";ctx.beginPath();ctx.arc(tx,ty,ballR*k*.9,0,TAU);ctx.fill()}
+   const bg=ctx.createRadialGradient(x-2.5,y-2.5,1,x,y,ballR);bg.addColorStop(0,"#ffffff");bg.addColorStop(.45,"#fff1b8");bg.addColorStop(1,"#d8a63a");
+   ctx.shadowColor="#ffe08a";ctx.shadowBlur=18;ctx.fillStyle=bg;ctx.beginPath();ctx.arc(x,y,ballR,0,TAU);ctx.fill();ctx.shadowBlur=0;
   }
   async function animate(){
    if(finished)return;
    if(!dropping){
-    x=w/2+Math.sin(t*.035)*(w*.39);y=48;
+    x=w/2+Math.sin(t*.035)*(w/2-wall-ballR-6);y=42;
    }else{
-    // Gravity, drag and edge rebounds
+    trail.push([x,y]);if(trail.length>9)trail.shift();
     vy=Math.min(vy+.105,7.5);x+=vx;y+=vy;
-    if(x<31){x=31;vx=Math.abs(vx)*.8}if(x>w-31){x=w-31;vx=-Math.abs(vx)*.8}
-    for(const p of layout.bumpers){
+    const minX=wall+ballR,maxX=w-wall-ballR;
+    if(x<minX){x=minX;vx=Math.abs(vx)*.8}if(x>maxX){x=maxX;vx=-Math.abs(vx)*.8}
+    for(const p of pegs){
      const dx=x-p.x,dy=y-p.y,dist=Math.hypot(dx,dy),min=ballR+p.r+1;
-     if(dist<min){const nx=dx/(dist||1),ny=dy/(dist||1);x=p.x+nx*min;y=p.y+ny*min;const dot=vx*nx+vy*ny;vx=(vx-2*dot*nx)*.82+nx*p.strength;vy=(vy-2*dot*ny)*.82+ny*p.strength}
+     if(dist<min){const nx=dx/(dist||1),ny=dy/(dist||1);x=p.x+nx*min;y=p.y+ny*min;const dot=vx*nx+vy*ny;
+      vx=(vx-2*dot*nx)*.8+nx*p.strength+rand(-.25,.25);vy=(vy-2*dot*ny)*.8+ny*p.strength;p.hit=t}
     }
-    for(const m of layout.mills)for(let a=0;a<m.arms;a++){const ang=m.angle+a*Math.PI*2/m.arms;
-     segmentHit(m.x,m.y,m.x+Math.cos(ang)*m.arm,m.y+Math.sin(ang)*m.arm,ballR+3);
-    }
-    for(const g of layout.gates){const gx=g.x+Math.sin(t*g.speed+g.phase)*g.amp;
-     segmentHit(gx,g.y,gx+g.w,g.y+g.w*g.tilt,ballR+2);
-    }
-    for(const r of layout.rails){const rx=r.x+Math.sin(t*r.speed+r.phase)*16;
-     segmentHit(rx,r.y,rx+r.len,r.y+r.len*r.slope,ballR+2);
-    }
-    for(const p of layout.platforms){const px=p.x+Math.sin(t*p.speed+p.phase)*p.amp;
-     if(vy>0&&y<p.y&&y+vy>=p.y&&x>px-5&&x<px+p.width+5){y=p.y-ballR;vy=-Math.max(1.2,vy*.72);vx+=(Math.random()-.5)*1.6}
-    }
-    if(y>=pocketY-8){
-     const lane=Math.max(0,Math.min(14,Math.floor((x-21)/pocketW))),n=low+lane;
-     if(drawn.has(n)||!available.includes(n)){y=pocketY-18;vy=-Math.max(1.8,Math.abs(vy)*.55);vx+=(Math.random()-.5)*1.8}
+    for(const m of spinners)for(let a=0;a<m.arms;a++){const [ex,ey]=armEnd(m,a);segmentHit(m.x,m.y,ex,ey,ballR+3)}
+    for(const b of bars){const [x1,y1,x2,y2]=barAt(b);segmentHit(x1,y1,x2,y2,ballR+4)}
+    if(y>=pocketY-ballR){
+     const lane=Math.max(0,Math.min(14,Math.floor((x-wall)/pocketW))),n=low+lane;
+     if(drawn.has(n)||!available.includes(n)){y=pocketY-ballR-10;vy=-Math.max(1.8,Math.abs(vy)*.55);vx+=(Math.random()-.5)*1.8}
      else{
-      finished=true;cancelAnimationFrame(raf);pinballResultNumber=n;showPinballResult(n);
+      landed=lane;x=wall+lane*pocketW+pocketW/2;y=pocketY+pocketH*.25;trail.length=0;
+      dropping=false;finished=true;cancelAnimationFrame(raf);
+      // keep the landed pocket pulsing under the result overlay
+      const glow=()=>{if(pinballEngine?.landedLoop!==glow)return;t++;draw();requestAnimationFrame(glow)};
+      if(pinballEngine)pinballEngine.landedLoop=glow;requestAnimationFrame(glow);
+      pinballResultNumber=n;showPinballResult(n);
       try{await api("/bingo/api/tv/pinball/drop/",{method:"POST",body:JSON.stringify({number:n})});await refresh();toast("ピンボール抽選："+n)}
       catch(e){pinballResultNumber=null;pinballEngine=null;pinballBusy=false;toast(e.message);await refresh()}
       return;
@@ -409,12 +423,12 @@
   }
   draw();
   raf=requestAnimationFrame(animate);
-  pinballEngine={drop(){
+  pinballEngine={landedLoop:null,drop(){
    if(dropping||finished)return;
    dropping=true;pinballBusy=true;
    // Preserve the exact horizontal position occupied at the key press.
    vx=rand(-.65,.65);vy=.8;$("#pinball-result").textContent="BALL DROPPING…";
-  },stop(){finished=true;cancelAnimationFrame(raf)}};
+  },stop(){finished=true;this.landedLoop=null;cancelAnimationFrame(raf)}};
   window.pinballDrop=()=>{if(pinballEngine&&!pinballBusy)pinballEngine.drop()};
   pinballBusy=false;
  }

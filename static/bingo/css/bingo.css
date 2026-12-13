@@ -659,3 +659,7 @@ body.admin-body .admin-grid,body.admin-body .participant-panel,body.admin-body .
 .card-picker-empty{display:block;padding:12px;color:#91a1b8;font-size:13px}
 .participant-add-row>.add-person-card{flex:0 0 auto;min-height:44px}
 @media(max-width:600px){.participant-add-row{align-items:stretch}.card-picker{flex-basis:100%}.participant-add-row>.add-person-card{width:100%}}
+
+/* Pinball: the canvas draws its own number pockets, so the duplicate HTML row is hidden and the board uses that height. */
+.tv-body[data-mode="pinball"] .pinball-slots{display:none}
+.tv-body[data-mode="pinball"] .pinball-machine{border-color:#b08ae0;box-shadow:0 0 0 2px #2a1d47,0 0 34px #b98aff40,inset 0 0 22px #000}
