@@ -547,3 +547,26 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
 .participant-cell.is-free{background:#a17a2d;color:#fff5d5;font-size:11px}
 .participant-cell.is-free.is-marked{background:#167b5b}
 @media(max-width:600px){.participant-add-row{align-items:stretch;flex-direction:column}.participant-add-row>*{width:100%}.participant-card{padding:10px}.participant-summary{display:block;margin:5px 0 0}.participant-bingo-grid{max-width:340px;margin:10px auto 0}}
+
+
+/* TV participant status layer, activated by admin card visibility switches */
+.participant-tv{position:fixed;inset:0;z-index:80;padding:3vh 3vw;background:radial-gradient(ellipse at top,#1b3150f5,#070d18f7 78%);overflow:auto;color:#f7f9fc}
+.participant-tv.hidden{display:none!important}
+.participant-tv>header{display:flex;flex-direction:column;align-items:center;gap:5px;margin-bottom:2vh}
+.participant-tv>header small{color:#75d8b0;font-weight:900;letter-spacing:.22em;font-size:clamp(11px,.8vw,16px)}
+.participant-tv>header strong{font-size:clamp(28px,3vw,54px);letter-spacing:.08em}
+.participant-tv-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:18px;max-width:1800px;margin:auto}
+.participant-tv-person{padding:16px;border:1px solid #54708d;border-radius:18px;background:#101d30ed;box-shadow:0 12px 38px #0008}
+.participant-tv-person>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.participant-tv-person>header strong{font-size:clamp(20px,2vw,34px)}
+.participant-tv-person>header span{color:#ffe08a;font-size:clamp(14px,1.3vw,22px);font-weight:900;white-space:nowrap}
+.participant-tv-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.participant-tv-card{min-width:0;padding:10px;border-radius:12px;background:#0a1423;border:1px solid #344a65}
+.participant-tv-card-title{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px;font-size:13px;font-weight:900}
+.participant-tv-card-title b{color:#f6d477;font-size:11px}
+.participant-tv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;aspect-ratio:1}
+.participant-tv-grid span{display:grid;place-items:center;min-width:0;border-radius:5px;background:#273950;color:#e8eff8;font-weight:900;font-size:clamp(13px,1.2vw,20px)}
+.participant-tv-grid span.marked{background:#167b5b;color:#fff;box-shadow:inset 0 0 0 1px #52e1a9}
+.participant-tv-grid span.free{background:#a17a2d;color:#fff5d5;font-size:10px}
+.participant-tv-grid span.free.marked{background:#167b5b}
+@media(max-width:700px){.participant-tv{padding:14px}.participant-tv-list{grid-template-columns:1fr}.participant-tv-person{padding:10px}.participant-tv-person>header{align-items:flex-start;flex-direction:column}.participant-tv-cards{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
