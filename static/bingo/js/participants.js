@@ -1,0 +1,40 @@
+(() => {
+ const $ = s => document.querySelector(s);
+ const csrf = () => document.cookie.split("; ").find(x => x.startsWith("csrftoken="))?.split("=")[1] || "";
+ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function api(url, body) {
+   const r = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":csrf()},body:JSON.stringify(body||{})});
+   const d=await r.json(); if(!r.ok) throw Error(d.error||"通信エラー"); return d;
+ }
+ function drawCard(card) {
+   const nums=card.numbers||[],marked=card.marked||[];
+   return '<div class="participant-bingo-grid">'+nums.map((n,i)=>'<span class="participant-cell '+(marked[i]?"is-marked":"")+' '+(n===0?"is-free":"")+'">'+(n===0?"FREE":n)+'</span>').join("")+'</div>';
+ }
+ function render(data) {
+   const catalog=data.card_catalog||{cards:[],error:""};
+   $("#participant-file-status").textContent=catalog.error || (catalog.cards.length ? catalog.cards.length+"枚のカードを読み込みました。" : "カードデータがありません。");
+   const used=new Set((data.participant_data||[]).flatMap(p=>p.cards.map(c=>c.card_number)));
+   $("#participant-list").innerHTML=(data.participant_data||[]).map(p=>{
+     const options=catalog.cards.filter(c=>!used.has(c.card_number)).map(c=>'<option value="'+c.card_number+'">'+c.card_number+'</option>').join("");
+     return '<article class="participant-card"><header><div><strong>'+esc(p.name)+'</strong><span class="participant-summary">BINGO '+p.bingo+' / REACH '+p.reach+'</span></div><button class="action-button danger participant-delete" data-id="'+p.id+'">参加者削除</button></header>'+
+       '<div class="participant-cards">'+p.cards.map(c=>'<section class="assigned-card"><div class="assigned-card-head"><strong>カード No. '+c.card_number+'</strong><span class="status-count">BINGO '+c.bingo+' / REACH '+c.reach+'</span><label><input type="checkbox" class="tv-toggle" data-id="'+c.id+'" '+(c.show_on_tv?"checked":"")+'> テレビに表示</label><button class="action-button secondary card-delete" data-id="'+c.id+'">解除</button></div>'+drawCard(c)+'</section>').join("")+'</div>'+
+       (p.cards.length<3?'<div class="participant-add-row"><select class="card-select" data-person="'+p.id+'"><option value="">カード番号を選択</option>'+options+'</select><button class="action-button add-person-card" data-person="'+p.id+'">カード追加</button></div>':'<p class="help">登録上限の3枚です。</p>')+'</article>';
+   }).join("") || '<p class="help">参加者はまだ登録されていません。</p>';
+ }
+ async function refresh(){try{const r=await fetch("/bingo/api/admin/state/",{cache:"no-store"});render(await r.json())}catch(e){console.error(e)}}
+ $("#participant-add").onclick=async()=>{try{const name=$("#participant-name").value.trim();if(!name)return;await api("/bingo/api/admin/participants/add/",{name});$("#participant-name").value="";await refresh()}catch(e){alert(e.message)}};
+ $("#participant-list").addEventListener("click",async e=>{
+   const del=e.target.closest(".participant-delete"),add=e.target.closest(".add-person-card"),cardDel=e.target.closest(".card-delete");
+   try{
+     if(del&&confirm("この参加者と割り当てカードを削除しますか？")) await api("/bingo/api/admin/participants/"+del.dataset.id+"/delete/");
+     if(add){const id=add.dataset.person,select=$('.card-select[data-person="'+id+'"]');if(!select.value)throw Error("カード番号を選択してください。");await api("/bingo/api/admin/participants/"+id+"/cards/add/",{card_number:Number(select.value)});}
+     if(cardDel&&confirm("このカードの割り当てを解除しますか？")) await api("/bingo/api/admin/participant-cards/"+cardDel.dataset.id+"/delete/");
+     await refresh();
+   }catch(err){alert(err.message)}
+ });
+ $("#participant-list").addEventListener("change",async e=>{
+   const toggle=e.target.closest(".tv-toggle");if(!toggle)return;
+   try{await api("/bingo/api/admin/participant-cards/"+toggle.dataset.id+"/update/",{show_on_tv:toggle.checked});await refresh()}catch(err){alert(err.message);toggle.checked=!toggle.checked}
+ });
+ refresh();setInterval(refresh,5000);
+})();
