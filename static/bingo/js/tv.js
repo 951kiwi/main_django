@@ -158,7 +158,9 @@
   //  - numpad 6 (or the 6 key) on the TV -> they run right away with the current game state
   let goPressed=false,waitingForGo=true;
   // Numpad 6 is a real key press, so it may open the screen-share picker: turn BASS ON (PC audio) with it.
-  const startBassFromKey=()=>{const b=document.getElementById("bass-sync");if(b&&!b.classList.contains("is-on"))b.click()};
+  // The console waits on this promise until sharing starts or the picker is closed.
+  let bassPromise=null;
+  const startBassFromKey=()=>{if(window.bingoBassStart)bassPromise=window.bingoBassStart()};
   const onGoKey=e=>{
    if(!waitingForGo||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
    if(e.code==="Numpad6"||e.key==="6"||e.keyCode===102){e.preventDefault();e.stopImmediatePropagation();goPressed=true;startBassFromKey()}
@@ -180,6 +182,26 @@
    status.textContent="";
    line("python manage.py start_bingo --round "+data.round_number+" --mode "+data.mode,trigger,true);
    await sleep(180);
+   if(bassPromise){
+    // Wait here until the screen-share picker is answered, then show what happened.
+    const row=document.createElement("div");row.className="terminal-line";
+    const prompt=document.createElement("span");prompt.className="terminal-prompt";prompt.textContent="root@christmax-bingo:~#";
+    const cmd=document.createElement("span");cmd.textContent=" bass-sync --share-audio system ";
+    const spin=document.createElement("span");spin.className="terminal-spinner";
+    const wait=document.createElement("span");wait.className="terminal-result";wait.textContent="画面共有を選んで「共有」を押してください（システム音声も共有）… 閉じるとスキップ";
+    row.append(prompt,cmd,spin,wait);log.appendChild(row);log.scrollTop=log.scrollHeight;
+    status.textContent="WAITING FOR SCREEN SHARE…";
+    let settled=null;bassPromise.then(r=>{settled=r||{ok:false,label:"BASS ERROR"}},()=>{settled={ok:false,label:"BASS ERROR"}});
+    const spinChars=["|","/","-","\\"];
+    for(let tick=0;!settled;tick++){spin.textContent=spinChars[tick%spinChars.length];await sleep(90)}
+    spin.textContent="";wait.remove();
+    const result=document.createElement("span");
+    result.className="terminal-result"+(settled.ok?" terminal-success":" terminal-error");
+    result.textContent=settled.ok?" SHARED  PC audio capture started · BASS ON":" "+settled.label+"  share closed · BASS OFF (BASSボタンで後から開始できます)";
+    row.appendChild(result);log.scrollTop=log.scrollHeight;
+    status.textContent="";
+    await sleep(500);
+   }
    // These are presentation checks: a browser cannot directly verify physical HDMI,
    // Wi-Fi radio or speaker hardware, so report the browser-visible environment as loaded.
    const checks=[
