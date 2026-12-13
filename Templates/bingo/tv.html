@@ -75,7 +75,7 @@
 <script src="/static/bingo/js/spotify-screensaver.js?v=20261213-1" defer></script>
 <script src="/static/bingo/js/participant-tv.js?v=20261213-2" defer></script>
 <script type="module">
-import { BassDetector } from "{% static 'bingo/js/bass-detector.js' %}?v=20261213-7";
+import { BassDetector } from "{% static 'bingo/js/bass-detector.js' %}?v=20261213-8";
 
 const button = document.getElementById("bass-sync");
 const settingsButton = document.getElementById("bass-settings");
@@ -83,7 +83,10 @@ const card = document.querySelector(".spotify-mini-widget");
 
 if (button && settingsButton && card) {
   const MAX_ZOOM = 0.2;   // メーターの右端（intensity 1）で 1.2 倍
+  // 光の色: 20〜500Hz の重心が低い（キック・重低音）ほど紫寄り、高い（ベースライン）ほど緑〜黄寄り
+  const HUE_LOW = 290, HUE_HIGH = 70, CENTROID_LOW = 40, CENTROID_HIGH = 300;
   let smooth = 0;
+  let hue = 150;
   const setButton = (label, on) => {
     button.textContent = label;
     button.classList.toggle("is-on", on);
@@ -91,6 +94,7 @@ if (button && settingsButton && card) {
   };
   const resetPulse = () => {
     smooth = 0;
+    hue = 150;
     card.style.setProperty("--bass-pulse", "1");
     card.style.boxShadow = "";
   };
@@ -98,11 +102,15 @@ if (button && settingsButton && card) {
   const bass = new BassDetector({
     defaultSource: "system",   // BASS ON は「PCの音」から。マイクは ⚙ の設定パネルで切り替え
     // intensity: 遊び以下は 0、メーターの右端で 1。大きさとグローはこれに比例させる
-    onBass: (level, intensity) => {
+    onBass: (level, intensity, { centroidHz }) => {
       smooth = Math.max(intensity, smooth * 0.84);
+      if (centroidHz) {
+        const t = Math.min(1, Math.max(0, Math.log(centroidHz / CENTROID_LOW) / Math.log(CENTROID_HIGH / CENTROID_LOW)));
+        hue += (HUE_LOW + (HUE_HIGH - HUE_LOW) * t - hue) * 0.08;   // ゆっくり追従してチラつきを抑える
+      }
       const pulse = 1 + MAX_ZOOM * smooth;
       card.style.setProperty("--bass-pulse", pulse.toFixed(3));
-      card.style.boxShadow = "0 0 " + Math.round(smooth * 38) + "px rgba(30,215,96," + (smooth * 0.5).toFixed(2) + ")";
+      card.style.boxShadow = "0 0 " + Math.round(smooth * 38) + "px hsla(" + hue.toFixed(0) + ",90%,58%," + (smooth * 0.6).toFixed(2) + ")";
     },
     // Called when the share/mic ends outside our button (e.g. Chrome's "共有を停止").
     onStop: () => { resetPulse(); setButton("BASS OFF", false); },
