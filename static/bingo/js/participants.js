@@ -41,7 +41,7 @@
      if(restored) restored.focus({preventScroll:true});
    }
  }
- async function refresh(force=false){if(!force && document.activeElement?.classList?.contains("card-select")) return;try{const r=await fetch("/bingo/api/admin/state/",{cache:"no-store",credentials:"same-origin"});const data=await r.json();if(!r.ok)throw Error(data.error||("HTTP "+r.status));render(data)}catch(e){console.error(e);const status=$("#participant-file-status");if(status)status.textContent="管理データの読み込みに失敗しました: "+e.message}}
+ async function refresh(force=false){if(!force && document.activeElement?.classList?.contains("card-select")) return;try{const r=await fetch("/bingo/api/admin/state/",{cache:"no-store",credentials:"same-origin"});const data=await r.json();if(!r.ok)throw Error(data.error||("HTTP "+r.status));if(!force && document.activeElement?.classList?.contains("card-select")) return;render(data)}catch(e){console.error(e);const status=$("#participant-file-status");if(status)status.textContent="管理データの読み込みに失敗しました: "+e.message}}
  $("#participant-add").onclick=async()=>{try{const name=$("#participant-name").value.trim();if(!name)return;await api("/bingo/api/admin/participants/add/",{name});$("#participant-name").value="";await refresh(true)}catch(e){alert(e.message)}};
  $("#participant-list").addEventListener("click",async e=>{
    const detail=e.target.closest(".card-detail");
