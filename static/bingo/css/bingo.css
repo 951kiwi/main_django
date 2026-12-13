@@ -570,3 +570,12 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
 .participant-tv-grid span.free{background:#a17a2d;color:#fff5d5;font-size:10px}
 .participant-tv-grid span.free.marked{background:#167b5b}
 @media(max-width:700px){.participant-tv{padding:14px}.participant-tv-list{grid-template-columns:1fr}.participant-tv-person{padding:10px}.participant-tv-person>header{align-items:flex-start;flex-direction:column}.participant-tv-cards{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+
+
+/* Admin page must remain vertically scrollable; TV fullscreen rules are tv-body only. */
+html:has(body.admin-body){height:auto;min-height:100%;overflow-y:auto;overflow-x:hidden}
+body.admin-body{height:auto;min-height:100vh;min-height:100dvh;overflow-y:auto!important;overflow-x:hidden;overscroll-behavior-y:contain}
+body.admin-body .admin-shell{height:auto;min-height:100vh;overflow:visible;padding-bottom:max(60px,env(safe-area-inset-bottom))}
+body.admin-body .participant-panel,
+body.admin-body .participant-list,
+body.admin-body .participant-card{overflow:visible}
