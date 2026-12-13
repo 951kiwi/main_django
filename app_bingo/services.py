@@ -83,6 +83,15 @@ def reroll_cards(consume_reload=True, force_default=False):
     return game
 
 
+def drawn_this_set(game):
+    """今のカードセットを配ったあとに 1 つでも抽選したか（カードを開いた／ピンボールで落とした）。"""
+    cards = BingoCard.objects.filter(game=game)
+    if cards.filter(is_revealed=True).exists():
+        return True
+    dealt = cards.order_by("created_at").values_list("created_at", flat=True).first()
+    return dealt is not None and BingoDraw.objects.filter(game=game, created_at__gte=dealt).exists()
+
+
 @transaction.atomic
 def reveal_card(slot):
     game = BingoGame.objects.select_for_update().get(pk=1)
@@ -153,6 +162,7 @@ def state_payload(game, include_secrets=False):
         "half_range": game.half_range,
         "pinball_candidates": pinball_candidates,
         "reloads_remaining": game.reloads_remaining,
+        "drawn_this_set": drawn_this_set(game),
         "round_number": game.round_number,
         "is_started": game.is_started,
         "cards": cards,
