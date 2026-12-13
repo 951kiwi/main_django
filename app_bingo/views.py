@@ -373,9 +373,14 @@ def tv_pinball_drop(request):
 
 
 def _load_card_catalog():
-    file_path = Path(settings.MEDIA_ROOT) / "bingo_card.txt"
-    if not file_path.exists():
-        return {"cards": [], "error": "media/bingo_card.txt が見つかりません。"}
+    candidates = [
+        Path(settings.MEDIA_ROOT) / "bingo_card.txt",
+        Path(settings.MEDIA_ROOT) / "bingo" / "bingo_card.txt",
+        Path(settings.BASE_DIR) / "media" / "bingo_card.txt",
+    ]
+    file_path = next((path for path in candidates if path.is_file()), candidates[0])
+    if not file_path.is_file():
+        return {"cards": [], "error": "カードファイルが見つかりません。配置先: " + str(candidates[0])}
     cards, errors = [], []
     for line_no, raw in enumerate(file_path.read_text(encoding="utf-8-sig").splitlines(), 1):
         line = raw.strip()
