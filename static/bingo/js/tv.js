@@ -122,7 +122,7 @@
    }
   }
   $("#last-number").textContent=d.drawn_numbers?.at(-1)??"--";
-  if(d.mode==="pinball"){if(pinballResultNumber!==null){showPinballResult(pinballResultNumber)}else{ensurePinball()}}else if(pinballEngine){pinballEngine.stop();pinballEngine=null;pinballBusy=false;window.pinballDrop=null}
+  if(d.mode==="pinball"){if(pinballResultNumber!==null){showPinballResult(pinballResultNumber)}else{hidePinballResult();ensurePinball()}}else{if(pinballEngine){pinballEngine.stop();pinballEngine=null;pinballBusy=false;window.pinballDrop=null}pinballResultNumber=null;hidePinballResult()}
   $("#draw-count").textContent=drawn.size+" / 75";
   $("#remaining").textContent=(75-drawn.size)+" NUMBERS LEFT";
  }
@@ -157,9 +157,11 @@
   //  - the admin presses 次のゲーム開始 (round number goes up) -> they run automatically
   //  - numpad 6 (or the 6 key) on the TV -> they run right away with the current game state
   let goPressed=false,waitingForGo=true;
+  // Numpad 6 is a real key press, so it may open the screen-share picker: turn BASS ON (PC audio) with it.
+  const startBassFromKey=()=>{const b=document.getElementById("bass-sync");if(b&&!b.classList.contains("is-on"))b.click()};
   const onGoKey=e=>{
    if(!waitingForGo||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
-   if(e.code==="Numpad6"||e.key==="6"||e.keyCode===102){e.preventDefault();e.stopImmediatePropagation();goPressed=true}
+   if(e.code==="Numpad6"||e.key==="6"||e.keyCode===102){e.preventDefault();e.stopImmediatePropagation();goPressed=true;startBassFromKey()}
   };
   window.addEventListener("keydown",onGoKey,true);
   try{
@@ -276,6 +278,10 @@
   else if(e.code==="Numpad5"||k==="5"||e.keyCode===101){e.preventDefault();nextCards()}
  },true);
  let pinballEngine=null;
+ function hidePinballResult(){
+  $("#pinball-result-overlay")?.classList.add("hidden");
+  if(!pinballEngine){const hint=$("#pinball-result");if(hint)hint.textContent="玉を落とすキー 1〜5"}
+ }
  function showPinballResult(number){
   const overlay=$("#pinball-result-overlay");if(overlay){overlay.classList.remove("hidden");$("#pinball-result-number").textContent=String(number)}
   const hint=$("#pinball-result");if(hint)hint.textContent="抽選結果："+number+" · テンキー5で次のカードへ";
