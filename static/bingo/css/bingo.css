@@ -491,6 +491,7 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
 .cards.is-dealing .playing-card:nth-child(2){animation-delay:.09s!important}
 .cards.is-dealing .playing-card:nth-child(3){animation-delay:.18s!important}
 .cards.is-dealing .playing-card:nth-child(4){animation-delay:.27s!important}
+.cards.is-dealt .playing-card:not(.revealed){animation:none}
 @keyframes card-shuffle-out{
  0%{opacity:1;transform:translateY(0) rotate(0) scale(1);filter:blur(0)}
  45%{opacity:.8;transform:translateY(-24px) rotate(5deg) scale(.9);filter:blur(2px)}

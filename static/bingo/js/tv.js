@@ -253,12 +253,13 @@
   busy=true;
   const cards=$("#cards");
   try{
-   cards?.classList.remove("is-shuffling","is-dealing");
+   cards?.classList.remove("is-shuffling","is-dealing","is-dealt");
    const result=await api("/bingo/api/tv/reroll/",{method:"POST",body:JSON.stringify({from_pinball:fromPinball})});
    if(fromPinball)pinballResultNumber=null;
    await refresh();
    if(cards){void cards.offsetWidth;cards.classList.add("is-dealing");}
-   setTimeout(()=>cards?.classList.remove("is-dealing"),950);
+   // Swap is-dealing for is-dealt (animation:none) so the cards do not fall back to card-arrive and play a second time.
+   setTimeout(()=>{cards?.classList.add("is-dealt");cards?.classList.remove("is-dealing")},950);
    toast(result.advanced?"次のカードセットへ進みました":"カードを再配置しました");
   }catch(e){
    cards?.classList.remove("is-shuffling","is-dealing");
