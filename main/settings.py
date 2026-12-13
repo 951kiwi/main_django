@@ -11,8 +11,12 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 """
 
 from pathlib import Path
+import mimetypes
 import os
 from dotenv import load_dotenv
+
+# Windows のレジストリで .js が text/plain になっていると <script type="module"> が読み込めないため固定する
+mimetypes.add_type("text/javascript", ".js", True)
 
 # .env の読み込み
 load_dotenv()
