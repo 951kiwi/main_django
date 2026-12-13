@@ -372,6 +372,8 @@
   const snow=Array.from({length:26},()=>({x:rand(0,w),y:rand(0,h),r:rand(.8,2.2),v:rand(.15,.45),p:rand(0,TAU)}));
   let x=w/2,y=42,vx=0,vy=0,t=0,dropping=false,raf=0,finished=false,landed=-1;
   const trail=[];
+  const FAST_AFTER_MS=5000,FAST_SPEED=5,lowZoneY=top+(bottom-top)*.7;
+  let lowMs=0,lastFrame=null,fast=false;
   const segmentHit=(x1,y1,x2,y2,r)=>{
    const dx=x2-x1,dy=y2-y1,l2=dx*dx+dy*dy;
    const u=Math.max(0,Math.min(1,((x-x1)*dx+(y-y1)*dy)/(l2||1)));
@@ -420,6 +422,13 @@
    if(!dropping){
     x=w/2+Math.sin(t*.035)*(w/2-wall-ballR-6);y=42;
    }else{
+    // Hovering low on the board (bouncing above full pockets) for 5 s in total -> run the physics 5x per frame until it lands.
+    const now=performance.now();
+    if(y>=lowZoneY&&lastFrame!==null)lowMs+=Math.min(100,now-lastFrame);
+    lastFrame=now;
+    if(!fast&&lowMs>=FAST_AFTER_MS){fast=true;$("#pinball-result").textContent="BALL DROPPING… ×"+FAST_SPEED}
+    for(let step=0,steps=fast?FAST_SPEED:1;step<steps;step++){
+    if(step>0){t++;for(const m of spinners)m.angle+=m.speed}
     trail.push([x,y]);if(trail.length>9)trail.shift();
     vy=Math.min(vy+.105,7.5);x+=vx;y+=vy;
     const minX=wall+ballR,maxX=w-wall-ballR;
@@ -445,6 +454,7 @@
       catch(e){pinballResultNumber=null;pinballEngine=null;pinballBusy=false;toast(e.message);await refresh()}
       return;
      }
+    }
     }
    }
    t++;draw();raf=requestAnimationFrame(animate);
