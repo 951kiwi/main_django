@@ -1,7 +1,9 @@
 /*
  * BassDetector: detect low-frequency energy from the PC's audio output or a microphone.
  *
- *   const bass = new BassDetector({ onBass: (level) => { ... } });   // level: 0..1
+ *   const bass = new BassDetector({ onBass: (level, intensity) => { ... } });
+ *     level:     0..1 low-band loudness (after 感度)
+ *     intensity: 0..1 the same, with the 遊び (dead zone) removed: 0 up to the threshold, 1 at the far right
  *   await bass.start();           // uses bass.selectedSource ("system" by default)
  *   await bass.start("system");   // PC audio via screen share ("システム音声を共有" must be checked)
  *   await bass.start("mic");      // microphone
@@ -10,8 +12,8 @@
  */
 
 const STORAGE_KEY = "bingo.bassDetector.settings";
-const DEFAULTS = { minHz: 20, maxHz: 150, gain: 1 };
-const LIMITS = { minHz: [10, 400], maxHz: [40, 600], gain: [0.2, 4] };
+const DEFAULTS = { minHz: 20, maxHz: 150, gain: 1, floor: 0.05 };
+const LIMITS = { minHz: [10, 400], maxHz: [40, 600], gain: [0.2, 4], floor: [0, 0.8] };
 
 const SOURCES = ["system", "mic"];
 const SCOPE_MIN_HZ = 20;
@@ -36,6 +38,7 @@ export class BassDetector {
     this.settings = this.#loadSettings();
     this.source = null;
     this.level = 0;
+    this.intensity = 0;
     this._ctx = null;
     this._analyser = null;
     this._bins = null;
@@ -98,6 +101,7 @@ export class BassDetector {
     this._ctx = null;
     this.source = null;
     this.level = 0;
+    this.intensity = 0;
     this.#updateMeter();
     this.#drawScope();
     if (wasRunning && !silent) this.onStop();
@@ -127,7 +131,10 @@ export class BassDetector {
         <input type="range" data-key="maxHz" min="${LIMITS.maxHz[0]}" max="${LIMITS.maxHz[1]}" step="5"></label>
       <label>感度 <output data-out="gain"></output>
         <input type="range" data-key="gain" min="${LIMITS.gain[0]}" max="${LIMITS.gain[1]}" step="0.1"></label>
-      <div class="bass-settings-meter" aria-hidden="true"><span></span></div>
+      <label>遊び <output data-out="floor"></output>
+        <input type="range" data-key="floor" min="${LIMITS.floor[0]}" max="${LIMITS.floor[1]}" step="0.01"></label>
+      <div class="bass-settings-meter" aria-hidden="true"><span></span><i></i></div>
+      <div class="bass-settings-caption">暗い部分は反応しない「遊び」。緑が右端に届くと最大</div>
       <div class="bass-settings-actions"><button type="button" data-action="reset">初期値</button><button type="button" data-action="close">閉じる</button></div>`;
 
     const render = () => {
@@ -135,6 +142,8 @@ export class BassDetector {
       panel.querySelector('[data-out="minHz"]').textContent = `${this.settings.minHz} Hz`;
       panel.querySelector('[data-out="maxHz"]').textContent = `${this.settings.maxHz} Hz`;
       panel.querySelector('[data-out="gain"]').textContent = `×${Number(this.settings.gain).toFixed(1)}`;
+      panel.querySelector('[data-out="floor"]').textContent = `${Math.round(this.settings.floor * 100)}%`;
+      panel.querySelector(".bass-settings-meter i").style.width = `${this.settings.floor * 100}%`;
       this.#syncSourceSelect();
       this.#drawScope();
     };
@@ -205,10 +214,12 @@ export class BassDetector {
     for (let i = from; i < to; i++) sum += this._bins[i];
     const raw = sum / ((to - from) * 255);
     this.level = Math.min(1, raw * this.settings.gain);
+    const { floor } = this.settings;
+    this.intensity = this.level <= floor ? 0 : (this.level - floor) / (1 - floor);
     this.#updateMeter();
     this.#drawScope();
     try {
-      this.onBass(this.level);
+      this.onBass(this.level, this.intensity);
     } catch (error) {
       console.error("BassDetector onBass error:", error);
     }
