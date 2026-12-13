@@ -13,12 +13,12 @@
 
 const STORAGE_KEY = "bingo.bassDetector.settings";
 const DEFAULTS = { minHz: 20, maxHz: 150, gain: 1, floor: 0.05 };
-const LIMITS = { minHz: [10, 400], maxHz: [40, 600], gain: [0.2, 4], floor: [0, 0.8] };
+const LIMITS = { minHz: [10, 400], maxHz: [40, 500], gain: [0.2, 4], floor: [0, 0.8] };
 
 const SOURCES = ["system", "mic"];
 const SCOPE_MIN_HZ = 20;
-const SCOPE_MAX_HZ = 20000;
-const SCOPE_GRID = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
+const SCOPE_MAX_HZ = 500;
+const SCOPE_GRID = [30, 50, 100, 200, 300];
 
 const clamp = (value, [lo, hi]) => Math.min(hi, Math.max(lo, value));
 
@@ -239,7 +239,7 @@ export class BassDetector {
       : "PCのマイクで拾った音を使います";
   }
 
-  // Full-range spectrum (log frequency axis, low band highlighted) above the time-domain waveform.
+  // 20-500 Hz spectrum (log frequency axis, low band highlighted) above the time-domain waveform.
   #drawScope() {
     const canvas = this._scope;
     if (!canvas) return;
@@ -307,11 +307,13 @@ export class BassDetector {
 
     this._analyser.getByteTimeDomainData(this._wave);
     const wave = this._wave;
+    // Scale by 感度 so the waveform grows with the meter; clip at the strip's edges.
+    const gain = this.settings.gain;
     g.strokeStyle = "#b8d5eb";
     g.lineWidth = 1;
     g.beginPath();
     for (let x = 0; x < w; x++) {
-      const v = wave[Math.floor((x / w) * wave.length)] / 128 - 1;
+      const v = Math.max(-1, Math.min(1, (wave[Math.floor((x / w) * wave.length)] / 128 - 1) * gain));
       const y = waveTop + waveH / 2 - v * (waveH / 2);
       if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
     }
