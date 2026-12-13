@@ -2,22 +2,36 @@
  * BassDetector: detect low-frequency energy from the PC's audio output or a microphone.
  *
  *   const bass = new BassDetector({ onBass: (level) => { ... } });   // level: 0..1
+ *   await bass.start();           // uses bass.selectedSource ("system" by default)
  *   await bass.start("system");   // PC audio via screen share ("システム音声を共有" must be checked)
  *   await bass.start("mic");      // microphone
  *   bass.stop();
- *   bass.openSettings(anchorElement);   // low-frequency range / gain panel
+ *   bass.openSettings(anchorElement);   // source / low-frequency range / gain panel with spectrum + waveform
  */
 
 const STORAGE_KEY = "bingo.bassDetector.settings";
 const DEFAULTS = { minHz: 20, maxHz: 150, gain: 1 };
 const LIMITS = { minHz: [10, 400], maxHz: [40, 600], gain: [0.2, 4] };
 
+const SOURCES = ["system", "mic"];
+const SCOPE_MIN_HZ = 20;
+const SCOPE_MAX_HZ = 20000;
+const SCOPE_GRID = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
+
 const clamp = (value, [lo, hi]) => Math.min(hi, Math.max(lo, value));
 
 export class BassDetector {
-  constructor({ onBass = () => {}, onStop = () => {}, storageKey = STORAGE_KEY } = {}) {
+  constructor({
+    onBass = () => {},
+    onStop = () => {},
+    onSourceChange = () => {},
+    defaultSource = "system",
+    storageKey = STORAGE_KEY,
+  } = {}) {
     this.onBass = onBass;
     this.onStop = onStop;
+    this.onSourceChange = onSourceChange;
+    this.selectedSource = SOURCES.includes(defaultSource) ? defaultSource : "system";
     this.storageKey = storageKey;
     this.settings = this.#loadSettings();
     this.source = null;
@@ -25,10 +39,12 @@ export class BassDetector {
     this._ctx = null;
     this._analyser = null;
     this._bins = null;
+    this._wave = null;
     this._stream = null;
     this._raf = 0;
     this._panel = null;
     this._meter = null;
+    this._scope = null;
     this._closePanel = null;
   }
 
@@ -36,8 +52,10 @@ export class BassDetector {
     return this._stream !== null;
   }
 
-  async start(source = "mic") {
-    if (source !== "mic" && source !== "system") throw new Error(`Unknown source: ${source}`);
+  async start(source = this.selectedSource) {
+    if (!SOURCES.includes(source)) throw new Error(`Unknown source: ${source}`);
+    this.selectedSource = source;
+    this.#syncSourceSelect();
     this.stop({ silent: true });
     const stream = source === "system" ? await this.#getSystemStream() : await this.#getMicStream();
     const audioTracks = stream.getAudioTracks();
@@ -59,6 +77,7 @@ export class BassDetector {
     this._ctx = ctx;
     this._analyser = analyser;
     this._bins = new Uint8Array(analyser.frequencyBinCount);
+    this._wave = new Uint8Array(analyser.fftSize);
     this._stream = stream;
     this.source = source;
     // The user can end sharing from Chrome's "共有を停止" bar; treat that as a stop.
@@ -74,11 +93,13 @@ export class BassDetector {
     this._stream = null;
     this._analyser = null;
     this._bins = null;
+    this._wave = null;
     if (this._ctx) this._ctx.close().catch(() => {});
     this._ctx = null;
     this.source = null;
     this.level = 0;
     this.#updateMeter();
+    this.#drawScope();
     if (wasRunning && !silent) this.onStop();
   }
 
@@ -90,9 +111,16 @@ export class BassDetector {
     const panel = document.createElement("div");
     panel.className = "bass-settings";
     panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-label", "低音範囲の設定");
+    panel.setAttribute("aria-label", "低音の設定");
     panel.innerHTML = `
-      <div class="bass-settings-title">低音範囲</div>
+      <div class="bass-settings-title">低音の設定</div>
+      <label class="bass-settings-source">取り込み元
+        <select data-source>
+          <option value="system">PCの音</option>
+          <option value="mic">マイク</option>
+        </select></label>
+      <div class="bass-settings-hint" data-hint></div>
+      <canvas class="bass-settings-scope" aria-label="周波数スペクトルと波形"></canvas>
       <label>下限 <output data-out="minHz"></output>
         <input type="range" data-key="minHz" min="${LIMITS.minHz[0]}" max="${LIMITS.minHz[1]}" step="5"></label>
       <label>上限 <output data-out="maxHz"></output>
@@ -107,7 +135,15 @@ export class BassDetector {
       panel.querySelector('[data-out="minHz"]').textContent = `${this.settings.minHz} Hz`;
       panel.querySelector('[data-out="maxHz"]').textContent = `${this.settings.maxHz} Hz`;
       panel.querySelector('[data-out="gain"]').textContent = `×${Number(this.settings.gain).toFixed(1)}`;
+      this.#syncSourceSelect();
+      this.#drawScope();
     };
+    panel.addEventListener("change", (event) => {
+      if (!event.target.matches("[data-source]")) return;
+      this.selectedSource = event.target.value;
+      this.#syncSourceSelect();
+      this.onSourceChange(this.selectedSource);
+    });
     panel.addEventListener("input", (event) => {
       const key = event.target.dataset.key;
       if (!key) return;
@@ -125,9 +161,10 @@ export class BassDetector {
     });
 
     document.body.appendChild(panel);
-    render();
     this._panel = panel;
     this._meter = panel.querySelector(".bass-settings-meter span");
+    this._scope = panel.querySelector(".bass-settings-scope");
+    render();
     this.#updateMeter();
     this.#positionPanel(anchor);
 
@@ -155,6 +192,7 @@ export class BassDetector {
     this._panel?.remove();
     this._panel = null;
     this._meter = null;
+    this._scope = null;
   }
 
   #tick = () => {
@@ -168,6 +206,7 @@ export class BassDetector {
     const raw = sum / ((to - from) * 255);
     this.level = Math.min(1, raw * this.settings.gain);
     this.#updateMeter();
+    this.#drawScope();
     try {
       this.onBass(this.level);
     } catch (error) {
@@ -178,6 +217,94 @@ export class BassDetector {
 
   #updateMeter() {
     if (this._meter) this._meter.style.width = `${Math.round(this.level * 100)}%`;
+  }
+
+  #syncSourceSelect() {
+    const panel = this._panel;
+    if (!panel) return;
+    panel.querySelector("[data-source]").value = this.selectedSource;
+    panel.querySelector("[data-hint]").textContent = this.selectedSource === "system"
+      ? "共有ダイアログで「画面全体」を選び「システム音声を共有」をオン"
+      : "PCのマイクで拾った音を使います";
+  }
+
+  // Full-range spectrum (log frequency axis, low band highlighted) above the time-domain waveform.
+  #drawScope() {
+    const canvas = this._scope;
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    const g = canvas.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    const specH = Math.round(h * 0.66);
+    const waveTop = specH + 4;
+    const waveH = h - waveTop;
+    const fMax = this._ctx ? Math.min(SCOPE_MAX_HZ, this._ctx.sampleRate / 2) : SCOPE_MAX_HZ;
+    const span = Math.log(fMax / SCOPE_MIN_HZ);
+    const xOf = (f) => (Math.log(Math.max(f, SCOPE_MIN_HZ) / SCOPE_MIN_HZ) / span) * w;
+    const fOf = (x) => SCOPE_MIN_HZ * Math.exp((x / w) * span);
+    const { minHz, maxHz } = this.settings;
+
+    g.fillStyle = "rgba(30,215,96,.15)";
+    g.fillRect(xOf(minHz), 0, xOf(maxHz) - xOf(minHz), specH);
+
+    g.font = "9px sans-serif";
+    g.textBaseline = "top";
+    for (const f of SCOPE_GRID) {
+      if (f >= fMax) continue;
+      const x = Math.round(xOf(f)) + 0.5;
+      g.fillStyle = "rgba(184,213,235,.12)";
+      g.fillRect(x, 0, 1, specH);
+      g.fillStyle = "rgba(184,213,235,.55)";
+      g.fillText(f >= 1000 ? `${f / 1000}k` : String(f), x + 2, 1);
+    }
+    g.fillStyle = "rgba(184,213,235,.12)";
+    g.fillRect(0, waveTop + waveH / 2, w, 1);
+
+    if (!this._analyser) {
+      g.fillStyle = "rgba(217,236,250,.7)";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = "11px sans-serif";
+      g.fillText("BASS ON で波形を表示", w / 2, h / 2);
+      g.textAlign = "start";
+      return;
+    }
+
+    const bins = this._bins;
+    const hzPerBin = this._ctx.sampleRate / this._analyser.fftSize;
+    const step = 2;
+    for (let x = 0; x < w; x += step) {
+      const f0 = fOf(x);
+      const f1 = fOf(x + step);
+      const i0 = Math.max(1, Math.floor(f0 / hzPerBin));
+      const i1 = Math.min(bins.length, Math.max(i0 + 1, Math.ceil(f1 / hzPerBin)));
+      let peak = 0;
+      for (let i = i0; i < i1; i++) if (bins[i] > peak) peak = bins[i];
+      const barH = (peak / 255) * specH;
+      g.fillStyle = f1 > minHz && f0 < maxHz ? "#1ed760" : "#4f7896";
+      g.fillRect(x, specH - barH, step - 0.5, barH);
+    }
+
+    this._analyser.getByteTimeDomainData(this._wave);
+    const wave = this._wave;
+    g.strokeStyle = "#b8d5eb";
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let x = 0; x < w; x++) {
+      const v = wave[Math.floor((x / w) * wave.length)] / 128 - 1;
+      const y = waveTop + waveH / 2 - v * (waveH / 2);
+      if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
   }
 
   #positionPanel(anchor) {
