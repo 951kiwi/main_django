@@ -81,6 +81,7 @@
   $("#pinball-panel").classList.toggle("hidden",d.mode!=="pinball");
   $("#half-panel").classList.toggle("hidden",d.mode!=="half");
   $("#pinball-range").textContent=(d.pinball_range||"1-15").replace("-"," – ");
+  const pinballLabel=document.querySelector(".pinball-heading small");if(pinballLabel)pinballLabel.textContent="PINBALL DROP · "+(d.pinball_range||"1-15").replace("-","–");
   $("#half-range-label").textContent=(d.half_range||"1-35").replace("-"," – ");
   const revealed=(d.cards||[]).some(c=>c.revealed);
   document.querySelectorAll(".playing-card").forEach(el=>{
@@ -122,7 +123,10 @@
    }
   }
   $("#last-number").textContent=d.drawn_numbers?.at(-1)??"--";
-  if(d.mode==="pinball"){if(pinballResultNumber!==null){showPinballResult(pinballResultNumber)}else{hidePinballResult();ensurePinball()}}else{if(pinballEngine){pinballEngine.stop();pinballEngine=null;pinballBusy=false;window.pinballDrop=null}pinballResultNumber=null;hidePinballResult()}
+  if(d.mode==="pinball"){if(pinballResultNumber!==null){showPinballResult(pinballResultNumber)}else{
+   // The admin changed the range (or the free pockets changed) while the ball is still waiting at the top: rebuild the board.
+   if(pinballEngine?.idle()&&pinballEngine.key!==pinballKey(d)){pinballEngine.stop();pinballEngine=null}
+   hidePinballResult();ensurePinball()}}else{if(pinballEngine){pinballEngine.stop();pinballEngine=null;pinballBusy=false;window.pinballDrop=null}pinballResultNumber=null;hidePinballResult()}
   $("#draw-count").textContent=drawn.size+" / 75";
   $("#remaining").textContent=(75-drawn.size)+" NUMBERS LEFT";
  }
@@ -308,6 +312,7 @@
   const overlay=$("#pinball-result-overlay");if(overlay){overlay.classList.remove("hidden");$("#pinball-result-number").textContent=String(number)}
   const hint=$("#pinball-result");if(hint)hint.textContent="抽選結果："+number+" · テンキー5で次のカードへ";
  }
+ const pinballKey=d=>(d.pinball_range||"1-15")+"|"+(d.pinball_candidates||[]).filter(n=>!(d.drawn_numbers||[]).includes(n)).join(",");
  function ensurePinball(){
   if(!state||state.mode!=="pinball"||pinballEngine)return;
   const canvas=$("#pinball-canvas");if(!canvas)return;
@@ -461,7 +466,7 @@
   }
   draw();
   raf=requestAnimationFrame(animate);
-  pinballEngine={landedLoop:null,drop(){
+  pinballEngine={landedLoop:null,key:pinballKey(state),idle:()=>!dropping&&!finished,drop(){
    if(dropping||finished)return;
    dropping=true;pinballBusy=true;
    // Preserve the exact horizontal position occupied at the key press.
