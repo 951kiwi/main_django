@@ -199,12 +199,15 @@ export class BassDetector {
 
   async #getSystemStream() {
     if (!navigator.mediaDevices?.getDisplayMedia) throw Object.assign(new Error("getDisplayMedia unavailable"), { name: "NotSupportedError" });
-    // Chrome on Windows only captures system audio together with a screen share.
+    // Chrome on Windows only captures system audio when sharing the entire screen
+    // (a tab share would only carry that tab's audio), so steer the picker to "画面全体".
     return navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: 1 },
+      video: { frameRate: 1, displaySurface: "monitor" },
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       systemAudio: "include",
-      selfBrowserSurface: "include",
+      selfBrowserSurface: "exclude",
+      surfaceSwitching: "exclude",
+      monitorTypeSurfaces: "include",
       preferCurrentTab: false,
     });
   }
