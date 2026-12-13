@@ -26,6 +26,18 @@
 <div id="admin-number-board" class="admin-number-board"></div>
 </section>
 </div>
+
+<section class="panel wide participant-panel">
+  <h2>参加者・ビンゴカード管理</h2>
+  <p class="help">media/bingo_card.txt のカードを番号で割り当てます。1人最大3枚。テレビ表示をONにしたカードだけテレビに表示します。</p>
+  <div class="participant-add-row">
+    <input id="participant-name" type="text" maxlength="80" placeholder="参加者名">
+    <button id="participant-add" class="action-button accent" type="button">参加者を追加</button>
+  </div>
+  <div id="participant-file-status" class="help"></div>
+  <div id="participant-list" class="participant-list"></div>
+</section>
+
 <div id="admin-message" class="toast admin-toast" aria-live="polite"></div>
 </main>
 {% endblock %}
