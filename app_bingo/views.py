@@ -1,4 +1,6 @@
 import json
+import re
+from pathlib import Path
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
@@ -7,7 +9,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.db import transaction, IntegrityError
-from .models import BingoGame, BingoNumber, BingoCard, BingoDraw
+from .models import BingoGame, BingoNumber, BingoCard, BingoDraw, BingoParticipant, BingoParticipantCard
 from .services import get_game, state_payload, start_next_round, reroll_cards, reveal_card, reset_game
 
 
@@ -33,13 +35,18 @@ def tv_page(request):
 @never_cache
 @require_GET
 def admin_state(request):
-    return JsonResponse(state_payload(get_game(), include_secrets=True))
+    payload = state_payload(get_game(), include_secrets=True)
+    payload["participant_data"] = _participants_payload()
+    payload["card_catalog"] = _load_card_catalog()
+    return JsonResponse(payload)
 
 
 @never_cache
 @require_GET
 def tv_state(request):
-    return JsonResponse(state_payload(get_game(), include_secrets=False))
+    payload = state_payload(get_game(), include_secrets=False)
+    payload["participant_display"] = _participants_payload(display_only=True)
+    return JsonResponse(payload)
 
 
 def _body(request):
@@ -363,3 +370,122 @@ def tv_pinball_drop(request):
             return JsonResponse({"error": "そのポケットはすでに埋まっています。"}, status=409)
         BingoDraw.objects.create(game=game, number=number_obj, card_slot=0, mode="pinball")
     return JsonResponse({"ok": True, "number": number})
+
+
+def _load_card_catalog():
+    file_path = Path(settings.MEDIA_ROOT) / "bingo_card.txt"
+    if not file_path.exists():
+        return {"cards": [], "error": "media/bingo_card.txt が見つかりません。"}
+    cards, errors = [], []
+    for line_no, raw in enumerate(file_path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            values = [int(p.strip()) for p in re.split(r"[,，]", line)]
+        except ValueError:
+            errors.append(f"{line_no}行目: 数字以外が含まれています")
+            continue
+        if len(values) != 26:
+            errors.append(f"{line_no}行目: カード番号+25マスの26項目が必要です")
+            continue
+        card_no, nums = values[0], values[1:]
+        if card_no <= 0 or nums[12] != 0 or any(n < 0 or n > 75 for i, n in enumerate(nums) if i != 12):
+            errors.append(f"{line_no}行目: カード番号または数字、中央FREEマスが不正です")
+            continue
+        cards.append({"card_number": card_no, "numbers": nums})
+    return {"cards": cards, "error": "; ".join(errors)}
+
+
+def _card_result(numbers, drawn):
+    marked = [n == 0 or n in drawn for n in numbers]
+    lines = [list(range(r * 5, r * 5 + 5)) for r in range(5)]
+    lines += [[c + r * 5 for r in range(5)] for c in range(5)]
+    lines += [[i * 6 for i in range(5)], [4 + i * 4 for i in range(5)]]
+    bingo = sum(all(marked[i] for i in line) for line in lines)
+    reach = sum(sum(marked[i] for i in line) == 4 for line in lines)
+    return {"bingo": bingo, "reach": reach, "marked": marked}
+
+
+def _participants_payload(display_only=False):
+    drawn = set(BingoDraw.objects.filter(game=get_game()).values_list("number__number", flat=True))
+    result = []
+    for person in BingoParticipant.objects.prefetch_related("cards"):
+        cards, total_bingo, total_reach = [], 0, 0
+        for card in person.cards.all():
+            status = _card_result(card.numbers, drawn)
+            total_bingo += status["bingo"]
+            total_reach += status["reach"]
+            if not display_only or card.show_on_tv:
+                cards.append({"id": card.pk, "card_number": card.card_number, "numbers": card.numbers,
+                              "show_on_tv": card.show_on_tv, **status})
+        if not display_only or cards:
+            result.append({"id": person.pk, "name": person.name, "bingo": total_bingo,
+                           "reach": total_reach, "cards": cards})
+    return result
+
+
+@staff_member_required
+@require_POST
+def participant_add(request):
+    name = str(_body(request).get("name", "")).strip()
+    if not name:
+        return JsonResponse({"error": "参加者名を入力してください。"}, status=400)
+    person = BingoParticipant.objects.create(name=name[:80])
+    return JsonResponse({"ok": True, "id": person.pk})
+
+
+@staff_member_required
+@require_POST
+def participant_delete(request, participant_id):
+    person = BingoParticipant.objects.filter(pk=participant_id).first()
+    if not person:
+        return JsonResponse({"error": "参加者が見つかりません。"}, status=404)
+    person.delete()
+    return JsonResponse({"ok": True})
+
+
+@staff_member_required
+@require_POST
+def participant_card_add(request, participant_id):
+    person = BingoParticipant.objects.filter(pk=participant_id).first()
+    if not person:
+        return JsonResponse({"error": "参加者が見つかりません。"}, status=404)
+    if person.cards.count() >= 3:
+        return JsonResponse({"error": "1人に登録できるカードは最大3枚です。"}, status=400)
+    try:
+        card_no = int(_body(request).get("card_number"))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "カード番号を選択してください。"}, status=400)
+    catalog = _load_card_catalog()
+    card = next((c for c in catalog["cards"] if c["card_number"] == card_no), None)
+    if not card:
+        return JsonResponse({"error": "カード番号がカードファイルにありません。"}, status=404)
+    if BingoParticipantCard.objects.filter(card_number=card_no).exists():
+        return JsonResponse({"error": "このカード番号はすでに別の人に割り当てられています。"}, status=409)
+    BingoParticipantCard.objects.create(participant=person, card_number=card_no, numbers=card["numbers"])
+    return JsonResponse({"ok": True})
+
+
+@staff_member_required
+@require_POST
+def participant_card_update(request, card_id):
+    card = BingoParticipantCard.objects.filter(pk=card_id).first()
+    if not card:
+        return JsonResponse({"error": "カードが見つかりません。"}, status=404)
+    show = _body(request).get("show_on_tv")
+    if not isinstance(show, bool):
+        return JsonResponse({"error": "テレビ表示の設定が正しくありません。"}, status=400)
+    card.show_on_tv = show
+    card.save(update_fields=["show_on_tv"])
+    return JsonResponse({"ok": True})
+
+
+@staff_member_required
+@require_POST
+def participant_card_delete(request, card_id):
+    card = BingoParticipantCard.objects.filter(pk=card_id).first()
+    if not card:
+        return JsonResponse({"error": "カードが見つかりません。"}, status=404)
+    card.delete()
+    return JsonResponse({"ok": True})
