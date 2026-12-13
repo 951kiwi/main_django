@@ -1,5 +1,6 @@
 (() => {
  const $ = s => document.querySelector(s);
+ const expandedCards = new Set();
  const csrf = () => document.querySelector("input[name=csrfmiddlewaretoken]")?.value || document.cookie.split("; ").find(x => x.startsWith("csrftoken="))?.split("=")[1] || "";
  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  async function api(url, body) {
