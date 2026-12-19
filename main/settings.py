@@ -55,7 +55,7 @@ INSTALLED_APPS = [
     'app_lover',
     'app_worker',
     'mathfilters',
-    'app_fileuploader',
+    'app_NAS',
     'app_Xmas',
     'app_smarthome',
     'app_wifi',

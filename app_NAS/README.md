@@ -1,4 +1,4 @@
-# app_fileuploader — private file manager
+# app_NAS — private file manager
 
 ## Features
 - Existing Django login required for manager, upload, preview, download, delete, and editor pages.
@@ -8,8 +8,9 @@
 - Uploads are sent in small batches (Django accepts at most 100 files per request by default), with progress and a list of failed files.
 - Uploading to an existing path replaces that file. Empty folders can be deleted from the list.
 - Authenticated PDF/image preview.
-- Other allowed files are downloadable.
-- Basic in-browser XLSX editing via SheetJS CDN; saves the workbook in place. The formula bar shows a cell's formula (when present) or value.
+- Any file type can be stored. Only images and PDFs open in the browser; everything else is sent as a download or plain text.
+- Folder tree, new folders, and renaming files and folders.
+- In-browser XLSX editing with formula calculation (see below).
 - Optional ONLYOFFICE Docs editor integration for DOCX/PPTX.
 
 ## Install / update
@@ -20,7 +21,7 @@ python manage.py migrate
 python manage.py check
 ```
 
-No change to `main/urls.py` is needed; the existing `/fileuploader/` include already points to this app.
+No change to `main/urls.py` is needed; the app is served at `/nas/`, and `/fileuploader/` redirects there. The Django app label is still `app_fileuploader` so existing tables and migrations keep working.
 
 ## Storage
 Files are ordinary files under `FILEUPLOADER_ROOT/<username>/` (environment variable; default `nas/` in the project directory). The folder on disk is the only source of truth: files added, renamed or removed there, for example over Samba, appear in the browser immediately.
@@ -36,10 +37,18 @@ python manage.py import_document_files
 ## Upload size
 Default limit is 100 MiB per file. Override in settings.py with `FILEUPLOADER_MAX_UPLOAD_BYTES`.
 
-## Simple Excel editor
-Open an `.xlsx` file and choose **Excel編集**. It uses SheetJS from a CDN, so no Python package, database migration, Docker, or separate office server is needed.
+## Excel editor
+SheetJS (CDN) reads and writes the file, `static/nas/js/formula.js` calculates formulas, and `static/nas/js/excel_editor.js` is the screen.
 
-This is a lightweight editor, not a full Excel replacement. Formula text is retained and shown in the formula bar, but formulas are not recalculated in the browser; Excel recalculates them when the workbook is opened. Formatting, charts, merged cells, macros, and other advanced workbook features may not round-trip exactly. Keep a backup of important workbooks before saving. Internet access is required to load the SheetJS script.
+- About 160 functions are supported. New formulas that use an unsupported function are refused; unsupported formulas already in a file are kept with the value Excel last saved.
+- Saving drops formatting such as colours and borders, and charts. Open such files in Excel instead.
+- If the file was saved elsewhere after it was opened, the editor asks before overwriting it. There is no real-time co-editing.
+
+Formula tests need Node.js:
+
+```powershell
+node --test app_NAS/formula.test.cjs
+```
 
 ## ONLYOFFICE
 Set these environment variables (for example in the local .env, never commit secrets):
@@ -51,5 +60,5 @@ Important: the callback endpoint currently does not verify ONLYOFFICE JWT signat
 ## Security notes
 - File contents are not linked through `MEDIA_URL`.
 - All file operations are restricted to the logged-in owner.
-- The upload endpoint allows a small allowlist of extensions and rejects path traversal.
+- The upload endpoint rejects path traversal and names Windows cannot open.
 - Use HTTPS and a strong Django SECRET_KEY when accessing over a network.

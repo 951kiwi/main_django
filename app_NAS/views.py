@@ -1,6 +1,5 @@
 import hashlib
 import json
-import os
 import secrets
 from urllib.parse import urlencode
 
@@ -11,9 +10,9 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.csrf import csrf_exempt
+from django.middleware.csrf import get_token
 from . import storage
 
-ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".docx", ".xlsx", ".pptx", ".txt", ".csv", ".md", ".zip", ".7z", ".rar", ".mp4", ".mp3"}
 MAX_UPLOAD_BYTES = int(getattr(settings, "FILEUPLOADER_MAX_UPLOAD_BYTES", 100 * 1024 * 1024))
 
 def _stored_file(request):
@@ -36,11 +35,11 @@ def file_manager(request):
         folders, files = storage.list_folder(request.user, folder)
     except (ValueError, OSError):
         raise Http404("フォルダーが見つかりません。")
-    return render(request, "fileuploader/manager.html", {
+    return render(request, "nas/manager.html", {
         "folders": folders, "files": files, "current_folder": folder,
         "breadcrumbs": _breadcrumbs(folder),
         "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
-        "upload_config": {"folder": folder, "maxBytes": MAX_UPLOAD_BYTES, "extensions": sorted(ALLOWED_EXTENSIONS)},
+        "upload_config": {"folder": folder, "maxBytes": MAX_UPLOAD_BYTES},
     })
 
 @login_required
@@ -58,8 +57,6 @@ def upload_files(request):
             if uploaded.size > MAX_UPLOAD_BYTES:
                 raise ValueError(f"1ファイルの上限は{MAX_UPLOAD_BYTES // (1024 * 1024)}MBです。")
             relative_path = storage.clean_upload_path(raw_path or uploaded.name)
-            if os.path.splitext(relative_path)[1].lower() not in ALLOWED_EXTENSIONS:
-                raise ValueError("このファイル形式は許可されていません。")
             storage.save_file(request.user, relative_path, uploaded.chunks())
             created.append(relative_path)
         except ValueError as exc:
@@ -67,6 +64,38 @@ def upload_files(request):
         except OSError:
             failed.append({"path": raw_path, "error": "サーバーに保存できませんでした。"})
     return JsonResponse({"ok": not failed, "uploaded": created, "failed": failed})
+
+@login_required
+@require_GET
+def subfolders(request):
+    try:
+        return JsonResponse({"folders": storage.list_subfolders(request.user, request.GET.get("path", ""))})
+    except (ValueError, OSError):
+        raise Http404("フォルダーが見つかりません。")
+
+def _change(action):
+    """Run a folder operation and turn its errors into messages for the dialog."""
+    try:
+        action()
+    except ValueError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+    except FileExistsError:
+        return JsonResponse({"ok": False, "error": "同じ名前のファイルまたはフォルダーがすでにあります。"}, status=409)
+    except FileNotFoundError:
+        return JsonResponse({"ok": False, "error": "見つかりませんでした。一覧を更新してください。"}, status=404)
+    except OSError:
+        return JsonResponse({"ok": False, "error": "変更できませんでした。ほかのアプリで開いている場合は閉じてください。"}, status=400)
+    return JsonResponse({"ok": True})
+
+@login_required
+@require_POST
+def create_folder(request):
+    return _change(lambda: storage.create_folder(request.user, request.POST.get("folder", ""), request.POST.get("name", "")))
+
+@login_required
+@require_POST
+def rename(request):
+    return _change(lambda: storage.rename(request.user, request.POST.get("path", ""), request.POST.get("name", "")))
 
 @login_required
 @require_GET
@@ -114,10 +143,14 @@ def excel_editor(request):
     item = _stored_file(request)
     if item.extension != ".xlsx":
         raise Http404("この編集画面は .xlsx ファイル専用です。")
-    return render(request, "fileuploader/excel_editor.html", {
+    return render(request, "nas/excel_editor.html", {
         "item": item,
-        "content_url": _file_url("fileuploader:file_content", item),
-        "save_url": _file_url("fileuploader:excel_save", item),
+        "editor_config": {
+            "contentUrl": _file_url("nas:file_content", item),
+            "saveUrl": _file_url("nas:excel_save", item),
+            "version": item.version,
+            "csrf": get_token(request),
+        },
     })
 
 @login_required
@@ -131,13 +164,16 @@ def excel_save(request):
         return JsonResponse({"ok": False, "error": "保存するExcelファイルがありません。"}, status=400)
     if uploaded.size > MAX_UPLOAD_BYTES:
         return JsonResponse({"ok": False, "error": "ファイルサイズが上限を超えています。"}, status=400)
+    # 開いた後にほかの画面やExcelで保存されていたら、確認なしに上書きしない
+    if request.POST.get("version") != item.version and request.POST.get("overwrite") != "1":
+        return JsonResponse({"ok": False, "conflict": True, "error": "開いている間に、別の場所でこのファイルが保存されました。"}, status=409)
     if not uploaded.name.lower().endswith(".xlsx"):
         return JsonResponse({"ok": False, "error": ".xlsx ファイルを送信してください。"}, status=400)
     try:
         storage.save_file(request.user, item.relative_path, uploaded.chunks())
     except OSError:
         return JsonResponse({"ok": False, "error": "サーバーに保存できませんでした。"}, status=500)
-    return JsonResponse({"ok": True, "message": "Excelを保存しました。"})
+    return JsonResponse({"ok": True, "version": item.version})
 
 @login_required
 @require_GET
@@ -148,16 +184,16 @@ def office_editor(request):
     server_url = getattr(settings, "ONLYOFFICE_DOCUMENT_SERVER_URL", "")
     public_base = getattr(settings, "ONLYOFFICE_PUBLIC_BASE_URL", "").rstrip("/")
     if not server_url or not public_base:
-        return render(request, "fileuploader/office_unconfigured.html", {"item": item})
+        return render(request, "nas/office_unconfigured.html", {"item": item})
     # ファイルと更新日時ごとに一意で、ONLYOFFICE が受け付ける文字だけのキー
     document_key = hashlib.sha256(f"{item.path}|{item.updated_at.timestamp()}".encode()).hexdigest()[:40]
     config = {
         "document": {"fileType": item.extension.lstrip("."), "key": document_key, "title": item.name,
-            "url": f"{public_base}{_file_url('fileuploader:file_content', item)}", "permissions": {"edit": True, "download": True}},
+            "url": f"{public_base}{_file_url('nas:file_content', item)}", "permissions": {"edit": True, "download": True}},
         "documentType": "word" if item.extension == ".docx" else ("cell" if item.extension == ".xlsx" else "slide"),
-        "editorConfig": {"mode": "edit", "callbackUrl": f"{public_base}{_file_url('fileuploader:onlyoffice_callback', item)}", "user": {"id": str(request.user.pk), "name": request.user.get_username()}},
+        "editorConfig": {"mode": "edit", "callbackUrl": f"{public_base}{_file_url('nas:onlyoffice_callback', item)}", "user": {"id": str(request.user.pk), "name": request.user.get_username()}},
     }
-    return render(request, "fileuploader/office_editor.html", {"item": item, "server_url": server_url, "config_json": json.dumps(config).replace("<", "\\u003c")})
+    return render(request, "nas/office_editor.html", {"item": item, "server_url": server_url, "config_json": json.dumps(config).replace("<", "\\u003c")})
 
 @login_required
 @csrf_exempt

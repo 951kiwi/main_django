@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand
 
-from app_fileuploader import storage
-from app_fileuploader.models import DocumentFile
+from app_NAS import storage
+from app_NAS.models import DocumentFile
 
 
 class Command(BaseCommand):

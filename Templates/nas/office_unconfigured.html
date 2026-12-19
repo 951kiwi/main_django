@@ -4,4 +4,4 @@
 <p><strong>{{ item.name }}</strong> をブラウザ上で編集するには、ONLYOFFICE Docs のサーバーが必要です。</p>
 <p>設定後、環境変数 <code>ONLYOFFICE_DOCUMENT_SERVER_URL</code>（ブラウザから開くDocsのURL）と <code>ONLYOFFICE_PUBLIC_BASE_URL</code>（DocsサーバーからDjangoへアクセスできるURL）を設定してください。</p>
 <p>ONLYOFFICEをインターネットやDockerで公開する場合は、JWT認証・アクセス制限も設定してください。このサンプルではJWT署名の生成・検証は未実装です。</p>
-<p><a href="{% url 'fileuploader:manager' %}{% if item.folder %}?folder={{ item.folder|urlencode }}{% endif %}">ファイル一覧に戻る</a></p></body></html>
+<p><a href="{% url 'nas:manager' %}{% if item.folder %}?folder={{ item.folder|urlencode }}{% endif %}">ファイル一覧に戻る</a></p></body></html>
