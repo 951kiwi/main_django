@@ -1,4 +1,5 @@
-/* Excel 編集画面。ファイルの読み書きは SheetJS (XLSX)、計算は formula.js (NasFormula) を使う。 */
+/* Excel 編集画面。値の読み込みは SheetJS (XLSX)、計算は formula.js (NasFormula) を使う。
+   書式はサーバーから受け取り、保存では変えたセルだけを送る (app_NAS/xlsx.py)。 */
 (() => {
   "use strict";
   const F = NasFormula;
@@ -8,7 +9,7 @@
   const MAX_ROWS = 1000, MAX_COLS = 100;
   const ERROR_CODES = {"#NULL!": 0, "#DIV/0!": 7, "#VALUE!": 15, "#REF!": 23, "#NAME?": 29, "#NUM!": 36, "#N/A": 42};
 
-  let workbook, sheetName, version = config.version, dirty = false;
+  let workbook, sheetName, version = config.version, look = {styles: [], sheets: {}};
   let selected = {r: 0, c: 0}, original = "";
 
   const address = (r, c) => F.colName(c) + (r + 1);
@@ -43,6 +44,63 @@
     if (isDate(cell.z) && v >= 1) return XLSX.SSF.format(v % 1 ? "yyyy/m/d h:mm:ss" : "yyyy/m/d", v);
     if (cell.z && cell.z.endsWith("%")) return Number((v * 100).toPrecision(15)) + "%";
     return String(v);
+  }
+
+  /* ---- 書式 ---- */
+  const cellStyles = new Map(); // シート名 -> Map("行,列" -> 書式番号)
+  const layout = () => look.sheets[sheetName] || {rows: {}, cols: [], grid: true};
+  const columnAt = c => layout().cols.find(col => col.min <= c && c <= col.max);
+  function styleAt(r, c) {
+    const index = cellStyles.get(sheetName)?.get(`${r},${c}`) ?? layout().rows[r]?.s ?? columnAt(c)?.s ?? 0;
+    return look.styles[index] || {};
+  }
+  const formatCode = z => typeof z === "number" ? XLSX.SSF.get_table()[z] || "General" : z;
+  const formatAt = (r, c) => formatCode(styleAt(r, c).z);
+  /** 「[赤]」のように、表示形式の中で決められた文字色 */
+  const FORMAT_COLORS = {red: "#FF0000", 赤: "#FF0000", blue: "#0000FF", 青: "#0000FF", green: "#00FF00", 緑: "#00FF00", black: "#000000", 黒: "#000000",
+    white: "#FFFFFF", 白: "#FFFFFF", yellow: "#FFFF00", 黄: "#FFFF00", magenta: "#FF00FF", 紫: "#FF00FF", cyan: "#00FFFF", 水: "#00FFFF"};
+  function formatColor(cell) {
+    if (cell?.t !== "n" || !cell.z?.includes("[")) return "";
+    const parts = cell.z.split(";"), part = parts[cell.v < 0 ? 1 : cell.v === 0 ? 2 : 0] ?? parts[0];
+    return FORMAT_COLORS[part.match(/\[([a-z]+|[赤青緑黒白黄紫水])\]/i)?.[1].toLowerCase()] || "";
+  }
+
+  /* ---- 変更の記録 ---- */
+  const changed = new Map();   // シート名 -> 変えたセルの番地
+  const savedResults = new Map(); // "シート名!番地" -> ファイルにある数式の結果
+  const savedFormats = new Map(); // "シート名!番地" -> ファイルにある表示形式
+  const resultKey = cell => `${cell.t}|${valueOf(cell) === null ? "" : cell.v}`;
+  const isDirty = () => [...changed.values()].some(refs => refs.size);
+  function valueFields(cell) {
+    const v = valueOf(cell);
+    if (v === null) return {};
+    if (v instanceof F.FormulaError) return {t: "e", v: v.code};
+    return {t: typeof v === "number" ? "n" : typeof v === "boolean" ? "b" : "s", v};
+  }
+  /** サーバーに送る内容と、保存できたあとに記録を進める関数を作る */
+  function collect(merge) {
+    const sheets = {}, after = [];
+    for (const name of workbook.SheetNames) {
+      const ws = workbook.Sheets[name], refs = changed.get(name), edits = [], formulas = [];
+      for (const ref of refs) {
+        const cell = ws[ref], key = `${name}!${ref}`, edit = {ref, ...valueFields(cell)};
+        if (isFormula(cell)) edit.f = cell.f;
+        if (cell?.z && cell.z !== (savedFormats.get(key) || "General")) edit.z = cell.z;
+        edits.push(edit);
+        after.push(() => { if (ws[ref] === cell) refs.delete(ref); if (edit.z) savedFormats.set(key, edit.z); });
+      }
+      // 別の場所で保存された内容に書き込むときは、古い値で計算した結果を送らない
+      if (!merge) for (const ref of Object.keys(ws)) {
+        const cell = ws[ref];
+        if (ref[0] === "!" || !isFormula(cell)) continue;
+        const key = `${name}!${ref}`, result = resultKey(cell);
+        const same = savedResults.get(key) === result;
+        if (!refs.has(ref) && (!same || refs.size)) formulas.push({ref, f: cell.f, ...(same ? {keep: true} : valueFields(cell))});
+        after.push(() => savedResults.set(key, result));
+      }
+      if (edits.length || formulas.length) sheets[name] = {edits, formulas};
+    }
+    return {sheets, done: () => after.forEach(run => run())};
   }
 
   /* ---- 再計算 ---- */
@@ -118,9 +176,9 @@
   }
   /** 入力文字からセルを作る。書き間違いは Error を投げる。空なら null */
   function makeCell(text, old) {
-    if (text === "") return null;
     const cell = {};
     if (old?.z) cell.z = old.z;
+    if (text === "") return cell.z ? {t: "z", z: cell.z} : null;
     const general = !cell.z || cell.z === "General";
     if (/^[=＝]/.test(text) && text.length > 1) {
       let ast;
@@ -146,8 +204,12 @@
   /** edits: [{r, c, text}] をまとめて反映する。循環参照になる変更は元に戻す */
   function applyEdits(edits) {
     const ws = sheet();
-    const cells = edits.map(e => ({...e, before: cellOf(ws, e.r, e.c), after: makeCell(e.text, cellOf(ws, e.r, e.c))}));
+    const cells = edits.map(e => ({...e, before: cellOf(ws, e.r, e.c), after: makeCell(e.text, cellOf(ws, e.r, e.c) || {z: formatAt(e.r, e.c)})}));
     if (cells.some(e => e.before?.F)) throw Error("配列数式の範囲は、この画面では変更できません。");
+    for (const e of cells) {
+      const key = `${sheetName}!${address(e.r, e.c)}`;
+      if (!savedFormats.has(key)) savedFormats.set(key, formatAt(e.r, e.c));
+    }
     const put = (e, cell) => { if (cell) ws[address(e.r, e.c)] = cell; else delete ws[address(e.r, e.c)]; };
     const before = recalculate();
     const ref = ws["!ref"], end = ref ? XLSX.utils.decode_range(ref).e : {r: 0, c: 0};
@@ -160,7 +222,7 @@
       recalculate();
       throw Error("自分自身を参照する数式（循環参照）になるため、取り消しました。");
     }
-    dirty = true;
+    cells.forEach(e => changed.get(sheetName).add(address(e.r, e.c)));
     refresh();
     report(result, "計算しました（まだ保存していません）。");
   }
@@ -177,33 +239,89 @@
   const revert = () => { input.value = original; };
 
   /* ---- 表示 ---- */
+  let rowCount = 0, colCount = 0;
+  const tds = new Map(); // "行,列" -> td。結合セルの範囲は、どこを指しても同じ td になる
+  const tdAt = (r, c) => tds.get(`${r},${c}`);
+  const ROW_HEAD = 46, DEFAULT_WIDTH = 92, DEFAULT_HEIGHT = 24;
+  // Excel の列幅は文字数、行の高さはポイント
+  const columnWidth = c => { const width = columnAt(c)?.width ?? layout().width; return width ? Math.round(width * 7 + 5) : DEFAULT_WIDTH; };
+  const rowHeight = r => { const height = layout().rows[r]?.height ?? layout().height; return height ? Math.round(height * 4 / 3) : DEFAULT_HEIGHT; };
+
+  function paint(td, r, c, lastR, lastC) {
+    const style = styleAt(r, c), css = td.style;
+    if (style.fill) { css.backgroundColor = style.fill; css.borderColor = "transparent"; }
+    css.fontSize = `${style.size || 11}pt`;
+    if (style.font) css.fontFamily = `${JSON.stringify(style.font)}, system-ui, sans-serif`;
+    if (style.bold) css.fontWeight = "700";
+    if (style.italic) css.fontStyle = "italic";
+    if (style.underline || style.strike) css.textDecoration = [style.underline && "underline", style.strike && "line-through"].filter(Boolean).join(" ");
+    if (style.align) css.textAlign = style.align;
+    if (style.valign) css.verticalAlign = style.valign;
+    if (style.indent) css[style.align === "right" ? "paddingRight" : "paddingLeft"] = `${4 + style.indent * 9}px`;
+    if (style.wrap) td.classList.add("wrap");
+    // 境目の罫線は、隣り合うどちらのセルに付いていても表示する
+    const right = styleAt(r, lastC).right || styleAt(r, lastC + 1).left, bottom = styleAt(lastR, c).bottom || styleAt(lastR + 1, c).top;
+    if (right) css.borderRight = right;
+    if (bottom) css.borderBottom = bottom;
+    if (c === 0 && style.left) css.borderLeft = style.left;
+    if (r === 0 && style.top) css.borderTop = style.top;
+  }
   function render() {
-    const end = bounds(sheetName);
-    const rows = Math.min(Math.max(end.r + 21, 50), MAX_ROWS), cols = Math.min(Math.max(end.c + 4, 15), MAX_COLS);
-    const table = document.createElement("table"), head = table.createTHead().insertRow(), body = table.createTBody();
+    const end = bounds(sheetName), merges = sheet()["!merges"] || [];
+    rowCount = Math.min(Math.max(end.r + 21, 50), MAX_ROWS); colCount = Math.min(Math.max(end.c + 4, 15), MAX_COLS);
+    const visible = (count, hidden) => Array.from({length: count}, (_, i) => i).filter(i => !hidden(i));
+    const rows = visible(rowCount, r => layout().rows[r]?.hidden), cols = visible(colCount, c => columnAt(c)?.hidden);
+    const table = document.createElement("table"), widths = document.createElement("colgroup");
+    table.classList.toggle("plain", !layout().grid);
+    let total = ROW_HEAD;
+    for (const width of [ROW_HEAD, ...cols.map(columnWidth)]) { const col = document.createElement("col"); col.style.width = `${width}px`; widths.append(col); total += width; }
+    table.style.width = `${total - ROW_HEAD}px`;
+    table.append(widths);
+    const head = table.createTHead().insertRow(), body = table.createTBody();
     head.append(document.createElement("th"));
-    for (let c = 0; c < cols; c++) { const th = document.createElement("th"); th.textContent = F.colName(c); head.append(th); }
-    for (let r = 0; r < rows; r++) {
+    for (const c of cols) { const th = document.createElement("th"); th.textContent = F.colName(c); head.append(th); }
+    tds.clear();
+    const merged = new Map();
+    for (const m of merges) for (let r = m.s.r; r <= Math.min(m.e.r, rowCount - 1); r++) for (let c = m.s.c; c <= Math.min(m.e.c, colCount - 1); c++) merged.set(`${r},${c}`, m);
+    for (const r of rows) {
       const tr = body.insertRow(), th = document.createElement("th");
+      tr.style.height = `${rowHeight(r)}px`;
       th.textContent = r + 1; th.className = "rowhead"; tr.append(th);
-      for (let c = 0; c < cols; c++) { const td = tr.insertCell(); td.tabIndex = -1; td.dataset.r = r; td.dataset.c = c; }
+      for (const c of cols) {
+        if (tds.has(`${r},${c}`)) continue;
+        const td = tr.insertCell(), m = merged.get(`${r},${c}`), start = m ? m.s : {r, c};
+        td.tabIndex = -1; td.dataset.r = start.r; td.dataset.c = start.c;
+        tds.set(`${r},${c}`, td);
+        if (m) {
+          const inRows = rows.filter(i => i >= r && i <= m.e.r), inCols = cols.filter(i => i >= c && i <= m.e.c);
+          td.rowSpan = inRows.length; td.colSpan = inCols.length;
+          for (const i of inRows) for (const j of inCols) tds.set(`${i},${j}`, td);
+          tds.set(`${start.r},${start.c}`, td);
+        }
+        paint(td, start.r, start.c, m ? m.e.r : r, m ? m.e.c : c);
+      }
     }
     grid.replaceChildren(table);
     refresh();
     $("truncated").hidden = end.r < MAX_ROWS && end.c < MAX_COLS;
   }
-  const tdAt = (r, c) => grid.querySelector("tbody")?.rows[r]?.cells[c + 1];
   function refresh() {
     const ws = sheet();
-    for (const td of grid.querySelectorAll("td")) {
-      const cell = cellOf(ws, Number(td.dataset.r), Number(td.dataset.c)), text = display(cell);
+    for (const td of new Set(tds.values())) {
+      const r = Number(td.dataset.r), c = Number(td.dataset.c), cell = cellOf(ws, r, c), text = display(cell), style = styleAt(r, c);
       if (td.textContent !== text) td.textContent = text;
-      td.className = !cell || cell.t === "s" || cell.t === "z" ? "" : cell.t === "n" ? "number" : "center";
+      const isText = !cell || cell.t === "s" || cell.t === "z";
+      td.classList.toggle("number", !isText && cell.t === "n");
+      td.classList.toggle("center", !isText && cell.t !== "n");
+      // 長い文字は、右隣が空いていれば Excel と同じようにはみ出して見せる
+      td.classList.toggle("spill", Boolean(text) && isText && !style.wrap && (!style.align || style.align === "left") && td.colSpan === 1 && display(cellOf(ws, r, c + 1)) === "");
+      td.style.color = formatColor(cell) || style.color || "";
     }
   }
   function select(r, c, focus = true) {
     const td = tdAt(r, c);
     if (!td) return;
+    r = Number(td.dataset.r); c = Number(td.dataset.c);
     grid.querySelector(".selected")?.classList.remove("selected");
     td.classList.add("selected");
     selected = {r, c};
@@ -220,7 +338,13 @@
     if (text !== undefined) input.value = text;
     input.setSelectionRange(input.value.length, input.value.length);
   }
-  const move = (dr, dc) => select(Math.max(0, selected.r + dr), Math.max(0, selected.c + dc));
+  /** 隣のセルへ移る。非表示の行・列と、結合セルの残りは飛ばす */
+  function move(dr, dc) {
+    const current = tdAt(selected.r, selected.c);
+    let {r, c} = selected;
+    do { r += dr; c += dc; } while (r >= 0 && c >= 0 && r < rowCount && c < colCount && (!tdAt(r, c) || tdAt(r, c) === current));
+    if (tdAt(r, c)) select(r, c); else select(selected.r, selected.c);
+  }
 
   /* ---- 操作 ---- */
   grid.addEventListener("mousedown", e => {
@@ -267,29 +391,31 @@
   }
   input.addEventListener("input", suggest);
   $("sheet").addEventListener("change", () => { sheetName = $("sheet").value; render(); select(0, 0, false); });
-  window.addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); });
+  window.addEventListener("beforeunload", e => { if (isDirty()) e.preventDefault(); });
 
   /* ---- 読み込みと保存 ---- */
-  async function save(overwrite = false) {
+  async function save(merge = false) {
     if (!workbook || !commit()) return;
+    if (!isDirty()) { status("変更はありません。"); return; }
     const button = $("save");
     button.disabled = true;
     status("保存中…");
     try {
-      const data = new FormData();
-      data.append("workbook", new Blob([XLSX.write(workbook, {bookType: "xlsx", type: "array"})]), "edited.xlsx");
+      const {sheets, done} = collect(merge), data = new FormData();
+      data.append("changes", new Blob([JSON.stringify(sheets)], {type: "application/json"}), "changes.json");
       data.append("version", version);
-      if (overwrite) data.append("overwrite", "1");
+      if (merge) data.append("merge", "1");
       const response = await fetch(config.saveUrl, {method: "POST", body: data, headers: {"X-CSRFToken": config.csrf}});
       const result = await response.json().catch(() => ({error: "保存できませんでした。ログインし直してください。"}));
       if (result.conflict) {
         status(result.error + " まだ保存していません。", true);
-        if (confirm(result.error + "\n\nこの画面の内容で上書きしますか？\n（上書きすると、あとから保存された変更は消えます）")) await save(true);
+        if (confirm(result.error + "\n\nこの画面で変えたセルだけを、新しい方のファイルに書き込みますか？\n（同じセルは、この画面の内容になります。行や列が増減していると、位置がずれることがあります）")) await save(true);
         return;
       }
       if (!result.ok) throw Error(result.error);
       version = result.version;
-      dirty = false;
+      done();
+      if (merge) { changed.forEach(refs => refs.clear()); location.reload(); return; }
       status("保存しました。");
     } catch (e) { status(e.message || "保存に失敗しました。", true); }
     finally { button.disabled = false; }
@@ -299,18 +425,33 @@
 
   (async function load() {
     try {
-      const response = await fetch(config.contentUrl);
+      const [response, lookResult] = await Promise.all([fetch(config.contentUrl), fetch(config.lookUrl).then(r => r.json()).catch(() => ({}))]);
       if (!response.ok) throw Error("ファイルを読み込めませんでした。");
       workbook = XLSX.read(await response.arrayBuffer(), {type: "array", cellNF: true, cellStyles: true, xlfn: true, sheetStubs: true});
       $("sheet").append(...workbook.SheetNames.map(name => new Option(name, name)));
+      if (lookResult.ok) look = lookResult;
+      for (const name of workbook.SheetNames) {
+        const ws = workbook.Sheets[name], styles = new Map();
+        changed.set(name, new Set());
+        cellStyles.set(name, styles);
+        for (const [r, cells] of Object.entries(look.sheets[name]?.cells || {})) for (const [c, s] of cells) styles.set(`${r},${c}`, s);
+        sheetName = name;
+        for (const ref of Object.keys(ws)) {
+          if (ref[0] === "!") continue;
+          const {r, c} = XLSX.utils.decode_cell(ref);
+          if (lookResult.ok && styles.has(`${r},${c}`)) ws[ref].z = formatAt(r, c);
+          if (ws[ref].z) savedFormats.set(`${name}!${ref}`, ws[ref].z);
+          if (isFormula(ws[ref])) savedResults.set(`${name}!${ref}`, resultKey(ws[ref]));
+        }
+      }
       sheetName = workbook.SheetNames[0];
       const formulas = workbook.SheetNames.flatMap(name => Object.entries(workbook.Sheets[name]).filter(([k, cell]) => k[0] !== "!" && isFormula(cell)).map(([, cell]) => cell));
       // 値が入っていない数式や、今日の日付を使う数式があるときだけ、開いた時点で計算する
-      const stale = formulas.some(cell => valueOf(cell) === null || cell.v === "" || /\b(TODAY|NOW)\(/i.test(cell.f));
+      const stale = formulas.some(cell => valueOf(cell) === null || cell.v === "" || /\b(TODAY|NOW)\(/i.test(cell.f)) || workbook.Workbook?.CalcPr?.fullCalcOnLoad;
       const result = stale ? recalculate() : {kept: 0, cycles: 0};
       render();
       select(0, 0);
-      report(result, "読み込みました。セルを選んで入力できます。");
+      report(result, "読み込みました。セルを選んで入力できます。" + (lookResult.ok ? "" : "　色や罫線は表示できませんでした。"));
     } catch (e) { grid.textContent = e.message || "読み込みに失敗しました。"; }
   })();
 })();

@@ -1,8 +1,11 @@
+import json
 import os
 import tempfile
-from io import StringIO
+import zipfile
+from io import BytesIO, StringIO
 from pathlib import Path
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -10,9 +13,10 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
+from . import xlsx
 from .models import DocumentFile
 
 
@@ -194,26 +198,49 @@ class FileManagerTests(TestCase):
         response = self.client.get("/fileuploader/", {"folder": "a b"})
         self.assertRedirects(response, "/nas/?folder=a+b", fetch_redirect_response=False)
 
-    def save_excel(self, content, version, **extra):
+    def save_excel(self, changes, version, **extra):
         return self.client.post(
             reverse("nas:excel_save") + "?path=%E8%A1%A8/a%20b.xlsx",
-            {"workbook": SimpleUploadedFile("x.xlsx", content), "version": version, **extra},
+            {"changes": SimpleUploadedFile("c.json", json.dumps(changes).encode()), "version": version, **extra},
         )
 
     def test_excel_save_does_not_silently_overwrite_newer_changes(self):
-        self.put("表/a b.xlsx", b"old")
+        path = self.root / "表" / "a b.xlsx"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(make_xlsx())
         page = self.get("excel_editor", "表/a b.xlsx")
         self.assertEqual(page.status_code, 200)
         version = page.context["editor_config"]["version"]
-        saved = self.save_excel(b"first", version).json()
+        edit = lambda ref, value: {"売上": {"edits": [{"ref": ref, "t": "n", "v": value}]}}
+        saved = self.save_excel(edit("A1", 11), version).json()
         self.assertTrue(saved["ok"])
         # 古い画面から保存しようとした場合
-        self.assertEqual(self.save_excel(b"second", version).status_code, 409)
-        self.assertEqual((self.root / "表" / "a b.xlsx").read_bytes(), b"first")
-        # 保存後に受け取った版なら続けて保存でき、明示すれば上書きもできる
-        self.assertTrue(self.save_excel(b"third!", saved["version"]).json()["ok"])
-        self.assertTrue(self.save_excel(b"forced", version, overwrite="1").json()["ok"])
-        self.assertEqual((self.root / "表" / "a b.xlsx").read_bytes(), b"forced")
+        before = path.read_bytes()
+        self.assertEqual(self.save_excel(edit("B1", 22), version).status_code, 409)
+        self.assertEqual(path.read_bytes(), before)
+        # 明示すれば、先に保存された変更を残したまま書き込む
+        self.assertTrue(self.save_excel(edit("B1", 22), version, merge="1").json()["ok"])
+        sheet = read_part(path, "xl/worksheets/sheet1.xml")
+        self.assertIn("<v>11</v>", sheet)
+        self.assertIn("<v>22</v>", sheet)
+
+    def test_excel_save_rejects_bad_input_without_touching_the_file(self):
+        path = self.root / "表" / "a b.xlsx"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(make_xlsx())
+        before = path.read_bytes()
+        version = self.get("excel_editor", "表/a b.xlsx").context["editor_config"]["version"]
+        edit = {"ref": "A1", "t": "n", "v": 1}
+        for changes in (
+            [], {"売上": 5}, {"ない": {"edits": [edit]}}, {"売上": {"edits": ["A1"]}}, {"売上": {"edits": [{**edit, "ref": "ZZZZ1"}]}},
+            {"売上": {"edits": [{**edit, "v": "x"}]}}, {"売上": {"edits": [{"ref": "A1", "t": "e", "v": "<x>"}]}},
+            {"売上": {"edits": [{**edit, "ref": "F1"}]}},
+        ):
+            with self.subTest(changes=changes):
+                self.assertEqual(self.save_excel(changes, version).status_code, 400)
+        self.assertEqual(path.read_bytes(), before)
+        path.write_bytes(b"not a workbook")
+        self.assertEqual(self.get("excel_look", "表/a b.xlsx").status_code, 400)
 
     def test_excel_page_warns_when_open_in_excel(self):
         self.put("a.xlsx")
@@ -242,3 +269,112 @@ class FileManagerTests(TestCase):
             self.assertTrue(all(old.exists(item.file.name) for item in DocumentFile.objects.all()))
         self.assertEqual((self.root / "d" / "a.txt").read_bytes(), b"old")
         self.assertEqual((self.root / "b.txt").read_bytes(), b"newer")
+
+
+NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+
+def make_xlsx():
+    """A small workbook with the parts that a rebuild would lose."""
+    relations = lambda *items: '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + "".join(
+        f'<Relationship Id="rId{i}" Type="{REL}/{kind}" Target="{target}"/>' for i, (kind, target) in enumerate(items, 1)) + "</Relationships>"
+    parts = {
+        "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/calcChain.xml" ContentType="application/x.calcChain+xml"/></Types>',
+        "_rels/.rels": relations(("officeDocument", "xl/workbook.xml")),
+        "xl/workbook.xml": f'<workbook {NS}><sheets><sheet name="売上" sheetId="1" r:id="rId1"/><sheet name="別" sheetId="2" r:id="rId4"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": relations(("worksheet", "worksheets/sheet1.xml"), ("styles", "styles.xml"), ("calcChain", "calcChain.xml"), ("worksheet", "/xl/worksheets/sheet2.xml")),
+        "xl/calcChain.xml": "<calcChain/>",
+        "xl/styles.xml": f'<styleSheet {NS}><fonts count="2"><font><sz val="11"/></font><font><b/><sz val="14"/><color rgb="FFFF0000"/><name val="Meiryo"/></font></fonts>'
+            '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor theme="4" tint="0.5"/></patternFill></fill></fills>'
+            '<borders count="2"><border/><border><left style="thin"><color indexed="10"/></left><bottom style="double"/></border></borders>'
+            '<cellXfs count="3"><xf numFmtId="0"/><xf numFmtId="31" fontId="1" fillId="1" borderId="1"><alignment horizontal="center" wrapText="1"/></xf><xf numFmtId="3" fillId="1"/></cellXfs></styleSheet>',
+        "xl/worksheets/sheet1.xml": f'<worksheet {NS}><dimension ref="A1:D3"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><cols><col min="4" max="4" width="20" style="2" customWidth="1"/></cols>'
+            '<sheetData><row r="1" spans="1:4" ht="30"><c r="A1" s="1"><v>1</v></c><c r="D1"><f>A1*2</f><v>2</v></c></row>'
+            '<row r="3"><c r="A3"><f t="shared" ref="A3:C3" si="0">A1+1</f><v>2</v></c><c r="B3"><f t="shared" si="0"/><v>1</v></c><c r="C3"><f t="shared" si="0"/><v>1</v></c></row>'
+            '<row r="5"/></sheetData><conditionalFormatting sqref="A1"><cfRule type="expression" priority="1"><formula>A1&gt;1</formula></cfRule></conditionalFormatting><drawing r:id="rId1"/></worksheet>',
+        "xl/worksheets/_rels/sheet1.xml.rels": relations(("drawing", "../drawings/drawing1.xml"), ("table", "../tables/table1.xml")),
+        "xl/tables/table1.xml": f'<table {NS} ref="F1:G4"/>',
+        "xl/drawings/drawing1.xml": "<chart-goes-here/>",
+        "xl/worksheets/sheet2.xml": f"<worksheet {NS}><sheetData/></worksheet>",
+    }
+    buffer = BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as target:
+        for name, text in parts.items():
+            target.writestr(name, text)
+    return buffer.getvalue()
+
+
+def read_part(path, name):
+    with zipfile.ZipFile(path) as source:
+        return source.read(name).decode()
+
+
+class XlsxTests(SimpleTestCase):
+    def setUp(self):
+        self.original = zipfile.ZipFile(BytesIO(make_xlsx()))
+        self.addCleanup(self.original.close)
+
+    def apply(self, changes):
+        with xlsx.apply_edits(BytesIO(make_xlsx()), changes) as edited:
+            result = zipfile.ZipFile(BytesIO(edited.read()))
+        self.addCleanup(result.close)
+        self.assertIsNone(result.testzip())
+        for name in result.namelist():
+            ElementTree.fromstring(result.read(name))
+        return result, result.read("xl/worksheets/sheet1.xml").decode()
+
+    def test_only_the_edited_cells_change(self):
+        result, sheet = self.apply({"売上": {"edits": [{"ref": "A1", "t": "s", "v": " <a> & b"}], "formulas": [{"ref": "D1", "f": "A1*2", "t": "e", "v": "#VALUE!"}]}})
+        before = self.original.read("xl/worksheets/sheet1.xml").decode()
+        expected = before.replace('<c r="A1" s="1"><v>1</v></c>', '<c r="A1" s="1" t="inlineStr"><is><t xml:space="preserve"> &lt;a&gt; &amp; b</t></is></c>').replace(
+            '<c r="D1"><f>A1*2</f><v>2</v></c>', '<c r="D1" t="e"><f>A1*2</f><v>#VALUE!</v></c>').replace(' spans="1:4"', "")
+        self.assertEqual(sheet, expected)
+        for name in ("xl/styles.xml", "xl/drawings/drawing1.xml", "xl/worksheets/sheet2.xml", "xl/worksheets/_rels/sheet1.xml.rels"):
+            self.assertEqual(result.read(name), self.original.read(name))
+        # 計算順の控えは外し、Excel に計算し直してもらう
+        self.assertNotIn("xl/calcChain.xml", result.namelist())
+        self.assertNotIn(b"calcChain", result.read("[Content_Types].xml") + result.read("xl/_rels/workbook.xml.rels"))
+        self.assertIn(b'fullCalcOnLoad="1"', result.read("xl/workbook.xml"))
+
+    def test_new_cells_are_added_in_order_with_the_column_style(self):
+        number = lambda ref: {"ref": ref, "t": "n", "v": 7}
+        result, sheet = self.apply({"売上": {"edits": [number(ref) for ref in ("AA9", "D2", "B1", "C1", "E5", "B2", "A4")]}, "別": {"edits": [number("B2"), number("A1")]}})
+        root = ElementTree.fromstring(sheet)
+        refs = [cell.get("r") for cell in root.iter() if cell.tag.endswith("}c")]
+        self.assertEqual(refs, ["A1", "B1", "C1", "D1", "B2", "D2", "A3", "B3", "C3", "A4", "E5", "AA9"])
+        self.assertIn('<c r="D2" s="2">', sheet)
+        self.assertIn('<dimension ref="A1:AA9"/>', sheet)
+        self.assertIn('<sheetData><row r="1"><c r="A1"><v>7</v></c></row><row r="2"><c r="B2"><v>7</v></c></row></sheetData>', result.read("xl/worksheets/sheet2.xml").decode())
+
+    def test_clearing_keeps_the_colour_and_dates_add_a_style(self):
+        result, sheet = self.apply({"売上": {"edits": [{"ref": "A1"}, {"ref": "D1"}, {"ref": "B1", "t": "n", "v": 46375, "z": "yyyy/m/d"}, {"ref": "D2", "t": "n", "v": 0.5, "z": "0%"}]}})
+        self.assertIn('<c r="A1" s="1"/><c r="B1" s="3"><v>46375</v></c></row>', sheet)
+        self.assertIn('<c r="D2" s="4"><v>0.5</v></c>', sheet)
+        styles = result.read("xl/styles.xml").decode()
+        self.assertIn('<numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy/m/d"/></numFmts><fonts', styles)
+        self.assertIn('<cellXfs count="5">', styles)
+        self.assertIn('<xf numFmtId="9" fillId="1" applyNumberFormat="1"/></cellXfs>', styles)
+
+    def test_replacing_the_first_shared_formula_keeps_the_others(self):
+        formulas = [{"ref": "B3", "f": "B1+1", "t": "n", "v": 1}, {"ref": "C3", "f": "C1+1", "keep": True}]
+        _, sheet = self.apply({"売上": {"edits": [{"ref": "A3", "t": "n", "v": 5}], "formulas": formulas}})
+        self.assertIn('<c r="A3"><v>5</v></c><c r="B3"><f>B1+1</f><v>1</v></c><c r="C3"><f>C1+1</f><v>1</v></c>', sheet)
+        with self.assertRaises(xlsx.XlsxError):
+            self.apply({"売上": {"edits": [{"ref": "A3", "t": "n", "v": 5}]}})
+
+    def test_look(self):
+        look = xlsx.read_look(BytesIO(make_xlsx()))
+        self.assertEqual(look["styles"][1], {
+            "size": 14, "bold": True, "color": "#FF0000", "font": "Meiryo", "fill": "#A2B8E2", "left": "1px solid #FF0000", "bottom": "3px double #000000",
+            "align": "center", "wrap": True, "z": 'yyyy"年"m"月"d"日"',
+        })
+        sheet = look["sheets"]["売上"]
+        self.assertFalse(sheet["grid"])
+        self.assertEqual(sheet["rows"], {0: {"height": 30.0}})
+        self.assertEqual(sheet["cols"], [{"min": 3, "max": 3, "s": 2, "width": 20.0}])
+        self.assertEqual(sheet["cells"][0], [[0, 1], [3, 0]])
+
+    def test_entities_are_refused(self):
+        with self.assertRaises(xlsx.XlsxError):
+            xlsx._nodes(b'<!DOCTYPE a [<!ENTITY x "y">]><a>&x;</a>')
