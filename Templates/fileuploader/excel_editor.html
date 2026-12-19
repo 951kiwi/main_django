@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Excel編集 - {{ item.original_name }}</title>
+<title>Excel編集 - {{ item.name }}</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#111c2f;--line:#263650;--text:#e8eef8;--muted:#9aabc4;--accent:#5ca8ff}
@@ -15,7 +15,7 @@ button,select{border:0;border-radius:8px;padding:9px 12px;background:var(--accen
 #cell-kind{min-width:56px;color:var(--muted);font-size:12px}
 #status{padding:0 20px 12px;white-space:pre-wrap}
 </style></head><body>
-<header><h1>📊 {{ item.original_name }}</h1><a href="{% url 'fileuploader:manager' %}">← ファイル一覧に戻る</a></header>
+<header><h1>📊 {{ item.name }}</h1><a href="{% url 'fileuploader:manager' %}{% if item.folder %}?folder={{ item.folder|urlencode }}{% endif %}">← ファイル一覧に戻る</a></header>
 <div class="toolbar"><label>シート <select id="sheet"></select></label><button id="save" type="button">Excelに保存</button><span class="muted">セルをクリックして直接編集できます。重要なファイルはバックアップを推奨します。</span></div>
 <div id="formula-bar"><span id="cell-address">A1</span><span id="cell-kind">値</span><input id="formula-input" aria-label="セルの値または計算式" autocomplete="off" spellcheck="false" placeholder="値または = で始まる数式"></div>
 <div id="grid-wrap"><p>Excelを読み込んでいます…</p></div><div id="status" class="muted" role="status"></div>
