@@ -1,0 +1,96 @@
+{% extends "smarthome/manage_base.html" %}
+{% load static %}
+{% block title %}{% if device.pk %}{{ device.name }}{% else %}デバイスを追加{% endif %}{% endblock %}
+{% block heading %}{% if device.pk %}{{ device.name }} を編集{% else %}デバイスを追加{% endif %}{% endblock %}
+{% block back %}<a href="{% url 'smarthome_devices' %}" class="back-button">← デバイス一覧へ</a>{% endblock %}
+{% block content %}
+<form method="post">
+    {% csrf_token %}
+
+    <section class="panel">
+        <h2>基本</h2>
+        {{ form.non_field_errors }}
+        <div class="fields">
+            {% for field in form %}
+                {% if field.name == 'name' or field.name == 'device_type' or field.name == 'device_id' %}
+                    <label>{{ field.label }}{{ field }}{{ field.errors }}</label>
+                {% endif %}
+            {% endfor %}
+        </div>
+        <label class="check" data-away>{{ form.away_off }} 外出モードでOFFにする</label>
+    </section>
+
+    <section class="panel" data-for-type="light_detail">
+        <h2>ライトのデフォルト状態</h2>
+        <p class="hint">カードの「リセット」を押したとき、この状態に戻します。</p>
+        <div class="fields">
+            {% for field in form %}
+                {% if field.name|slice:":6" == 'light_' %}
+                    <label>{{ field.label }}{{ field }}{{ field.errors }}</label>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>ホーム画面のカード</h2>
+        {{ card_form.non_field_errors }}
+        <label class="check">{{ card_form.visible }} ホームに表示する</label>
+        <div class="fields">
+            {% for field in card_form %}
+                {% if field.name != 'visible' %}
+                    <label>{{ field.label }}{{ field }}{{ field.errors }}</label>
+                {% endif %}
+            {% endfor %}
+        </div>
+        <p class="hint">画面は横16列・縦10行です。左上が 0, 0 になります。</p>
+    </section>
+
+    <section class="panel">
+        <h2>コマンド</h2>
+        <p class="hint" id="command-hint"></p>
+        {{ commands.management_form }}
+        {{ commands.non_form_errors }}
+        <table class="list">
+            <thead><tr><th>ボタン名</th><th>送信の種類</th><th>SwitchBotのコマンド</th><th>パラメータ</th><th>削除</th></tr></thead>
+            <tbody>
+            {% for row in commands %}
+                <tr>
+                    <td>{{ row.id }}{{ row.name }}{{ row.name.errors }}</td>
+                    <td>{{ row.command_type }}{{ row.command_type.errors }}</td>
+                    <td>{{ row.command }}{{ row.command.errors }}</td>
+                    <td>{{ row.parameter }}{{ row.parameter.errors }}</td>
+                    <td>{% if row.instance.pk %}{{ row.DELETE }}{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <button type="button" class="button" id="add-command">＋ 行を追加</button>
+        <template id="empty-command">
+            <tr>
+                <td>{{ commands.empty_form.id }}{{ commands.empty_form.name }}</td>
+                <td>{{ commands.empty_form.command_type }}</td>
+                <td>{{ commands.empty_form.command }}</td>
+                <td>{{ commands.empty_form.parameter }}</td>
+                <td></td>
+            </tr>
+        </template>
+        <datalist id="command-names"></datalist>
+    </section>
+
+    <div class="actions"><button class="button primary">保存</button></div>
+</form>
+
+{% if device.pk %}
+<form method="post" action="{% url 'smarthome_device_delete' device.pk %}" class="actions"
+      onsubmit="return confirm('このデバイスを削除しますか？カード・コマンド・電力記録も消え、元に戻せません。')">
+    {% csrf_token %}
+    <button class="button danger">このデバイスを削除</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block script %}
+{{ command_labels|json_script:"command-labels" }}
+{{ standard_commands|json_script:"standard-commands" }}
+<script src="{% static 'smarthome/js/device_edit.js' %}"></script>
+{% endblock %}

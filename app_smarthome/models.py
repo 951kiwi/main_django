@@ -12,6 +12,7 @@ class Device(models.Model):
         ("aircon", "エアコン"),
         ("PC","パソコン"),
         ("remote", "リモコン"),
+        ("meter", "温湿度計"),
     ]
 
     name = models.CharField(max_length=100)
@@ -39,6 +40,23 @@ class Device(models.Model):
     ]
     # ↓↓↓ この行が必要です ↓↓↓
     features = models.JSONField(default=list, blank=True, verbose_name="対応機能")
+
+    # 外出モードでまとめてOFFにする対象か
+    away_off = models.BooleanField(default=False, verbose_name="外出モードでOFFにする")
+    # 詳細ライトの「リセット」で戻す状態（未設定なら LIGHT_DEFAULT）
+    light_default = models.JSONField(default=dict, blank=True, verbose_name="ライトのデフォルト状態")
+    # 最後に送信した設定（エアコン）や電力の前回計測値。APIから状態を取れないものを保持する
+    state = models.JSONField(default=dict, blank=True, editable=False, verbose_name="内部状態")
+
+    LIGHT_DEFAULT = {"brightness": 80, "mode": "temp", "temp": 4000, "color": "#FFBE53"}
+    AIRCON_DEFAULT = {"temp": 24, "mode": 2, "fan": 1, "power": "off"}
+
+    def get_light_default(self):
+        return {**self.LIGHT_DEFAULT, **(self.light_default or {})}
+
+    def get_aircon_state(self):
+        saved = self.state or {}
+        return {k: saved.get(k, v) for k, v in self.AIRCON_DEFAULT.items()}
 
     def __str__(self):
         return self.name
@@ -117,6 +135,9 @@ class OperationLog(models.Model):
     # 送信したコマンドや追加データ（任意・JSON形式）
     details = models.JSONField(default=dict, blank=True, verbose_name="詳細データ")
     
+    success = models.BooleanField(default=True, verbose_name="成功")
+    message = models.CharField(max_length=200, blank=True, default="", verbose_name="結果")
+
     # 実行日時（新しい順で並び替え）
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="操作日時")
 
@@ -145,10 +166,37 @@ class DailyPowerConsumption(models.Model):
     device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="power_records")
     date = models.DateField(verbose_name="記録日")
     power_kwh = models.FloatField(verbose_name="消費電力量(kWh)")
+    # 0時〜23時の内訳(kWh)。空の行は旧方式（使用分数をWhとして記録）なので集計に使わない
+    hourly = models.JSONField(default=list, blank=True, verbose_name="時間別(kWh)")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         unique_together = ("device", "date")
+
+
+class SmartHomeSetting(models.Model):
+    """スマートホーム全体の設定（常に1行だけ）"""
+
+    climate_device = models.ForeignKey(
+        Device,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="室温・湿度の取得元",
+    )
+    screensaver_idle_seconds = models.PositiveIntegerField(
+        default=10, verbose_name="スクリーンセーバーまでの秒数"
+    )
+    month_target_kwh = models.FloatField(null=True, blank=True, verbose_name="今月の目標(kWh)")
+    away_mode = models.BooleanField(default=False, verbose_name="外出モード")
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+    def __str__(self):
+        return "スマートホーム設定"
 
 
 def screensaver_upload_path(instance, filename):

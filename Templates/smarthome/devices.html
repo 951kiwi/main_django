@@ -1,0 +1,78 @@
+{% extends "smarthome/manage_base.html" %}
+{% load static l10n %}
+{% block title %}デバイス{% endblock %}
+{% block heading %}デバイス{% endblock %}
+{% block content %}
+<form method="post">
+    {% csrf_token %}
+    <section class="panel">
+        <div class="panel-head">
+            <h2>登録済みデバイス</h2>
+            <a class="button" href="{% url 'smarthome_device_add' %}">＋ 手動で追加</a>
+        </div>
+        <table class="list">
+            <thead><tr><th>名前</th><th>種類</th><th>状態</th><th>ホーム</th><th>外出モードでOFF</th><th></th></tr></thead>
+            <tbody>
+            {% for device, has_status in devices %}
+                <tr>
+                    <td>{{ device.name }}<div class="hint">{{ device.device_id }}</div></td>
+                    <td>{{ device.get_device_type_display }}</td>
+                    <td {% if has_status %}data-status-id="{{ device.device_id }}"{% endif %}>
+                        {% if has_status %}確認中…{% else %}<span class="hint">取得できない機器</span>{% endif %}
+                    </td>
+                    <td>{% if device.card.visible %}表示{% else %}<span class="hint">なし</span>{% endif %}</td>
+                    <td>
+                        {% if device.device_type == 'hub' or device.device_type == 'meter' or device.device_type == 'PC' %}
+                            <span class="hint">対象外</span>
+                        {% else %}
+                            <label class="check"><input type="checkbox" name="away_off" value="{{ device.pk|unlocalize }}" {% if device.away_off %}checked{% endif %} aria-label="{{ device.name }}を外出モードでOFFにする"></label>
+                        {% endif %}
+                    </td>
+                    <td><a class="button" href="{% url 'smarthome_device_edit' device.pk %}">編集</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="hint">デバイスがありません。下の「SwitchBotから探す」で追加できます。</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <p class="hint">赤外線の機器には、ONとOFFが同じ信号のものがあります。その場合、消えている時に外出モードを押すと逆に点くことがあります。</p>
+    </section>
+
+    <section class="panel">
+        <h2>ホーム画面の設定</h2>
+        <div class="fields">
+            <label>室温・湿度の取得元
+                <select name="climate_device">
+                    <option value="">使わない</option>
+                    {% for device in climate_choices %}
+                        <option value="{{ device.pk|unlocalize }}" {% if device.pk == setting.climate_device_id %}selected{% endif %}>{{ device.name }}</option>
+                    {% endfor %}
+                </select>
+                <span class="hint">種類が「ハブ」か「温湿度計」の機器から選べます。ハブミニには温度計がありません。</span>
+            </label>
+            <label>今月の電力目標 (kWh)
+                <input type="number" name="month_target_kwh" min="0" step="0.1" value="{{ setting.month_target_kwh|default_if_none:''|unlocalize }}">
+                <span class="hint">空欄にすると目標を表示しません。</span>
+            </label>
+        </div>
+    </section>
+
+    <div class="actions"><button class="button primary">保存</button></div>
+</form>
+
+<section class="panel">
+    <div class="panel-head">
+        <h2>SwitchBotから追加</h2>
+        <button type="button" class="button" id="scan">SwitchBotから探す</button>
+    </div>
+    <div id="scan-result" class="hint">SwitchBotアカウントにあって、まだ登録していない機器を表示します。</div>
+</section>
+{% endblock %}
+{% block script %}
+<script>
+    const STATUS_URL = "{% url 'all_devices_status' %}?all=1";
+    const SCAN_URL = "{% url 'smarthome_switchbot_devices' %}";
+    const ADD_URL = "{% url 'smarthome_device_add' %}";
+</script>
+<script src="{% static 'smarthome/js/devices.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,90 @@
+/* デバイス管理・履歴画面（基本部分は screensaver_settings.css を使う） */
+
+[hidden] { display: none !important; }
+
+.panel {
+    background: #151f32;
+    border: 1px solid #263449;
+    border-radius: 15px;
+    padding: 25px;
+    margin-bottom: 25px;
+}
+
+.panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.panel-head h2 { margin: 0; }
+
+.hint { color: #94a3b8; font-size: 13px; line-height: 1.7; }
+
+.nowrap { white-space: nowrap; }
+
+.button {
+    display: inline-block;
+    padding: 11px 18px;
+    border: none;
+    border-radius: 9px;
+    background: #2b3b55;
+    color: #e5e7eb;
+    font: inherit;
+    font-size: 14px;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.button:hover { filter: brightness(1.2); }
+.button:disabled { opacity: 0.5; }
+.button.primary { background: #0369a1; font-size: 16px; padding: 14px 40px; }
+.button.danger { background: #7f1d1d; }
+
+.actions { text-align: right; margin-bottom: 25px; }
+
+.list { width: 100%; border-collapse: collapse; }
+.list th { color: #94a3b8; font-size: 13px; font-weight: normal; text-align: left; }
+.list th, .list td { padding: 11px 10px; border-bottom: 1px solid #263449; }
+.list input:not([type="checkbox"]), .list select { width: 100%; }
+
+.fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 18px;
+    margin: 15px 0;
+}
+
+.fields label { display: flex; flex-direction: column; gap: 7px; font-size: 14px; }
+
+.panel input:not([type="checkbox"]), .panel select {
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    background: #0b1120;
+    color: #e5e7eb;
+    font: inherit;
+}
+
+.panel input[type="checkbox"] { width: 24px; height: 24px; }
+.check { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; }
+
+.errorlist { margin: 4px 0; padding: 0; list-style: none; color: #fca5a5; font-size: 13px; }
+
+.badge { padding: 3px 10px; border-radius: 20px; font-size: 12px; white-space: nowrap; }
+.badge.ok { background: #14532d; color: #bbf7d0; }
+.badge.ng { background: #7f1d1d; color: #fecaca; }
+
+.tabs a { padding: 10px 16px; border-radius: 9px; color: #94a3b8; text-decoration: none; }
+.tabs a.current { background: #2b3b55; color: #fff; }
+
+.scan-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    color: #e5e7eb;
+    font-size: 15px;
+}

@@ -1,4 +1,4 @@
-{% load static %}
+{% load static l10n %}
 
 <!DOCTYPE html>
 <html lang="ja">
@@ -61,7 +61,7 @@
             <span>ホーム</span>
           </a>
 
-          <a class="menu-item" href="#">
+          <a class="menu-item" href="{% url 'smarthome_devices' %}">
             <span class="menu-icon">▦</span>
             <span>デバイス</span>
           </a>
@@ -71,7 +71,7 @@
             <span>シーン</span>
           </a> -->
 
-          <a class="menu-item" href="#">
+          <a class="menu-item" href="{% url 'smarthome_history' %}">
             <span class="menu-icon">◔</span>
             <span>履歴</span>
           </a>
@@ -86,25 +86,6 @@
           </a>
         </nav>
 
-        <!-- 外出モード -->
-
-        <div class="away-box">
-          <div class="away-header">
-            <span class="away-icon">⬟</span>
-
-            <span class="away-title">外出モード</span>
-
-            <span class="mini-switch">
-              <span>OFF</span>
-              <span class="mini-knob"></span>
-            </span>
-          </div>
-
-          <div class="away-description">
-            すべてのデバイスは<br />
-            通常モードです
-          </div>
-        </div>
       </aside>
 
       <!--  =========================
@@ -115,7 +96,8 @@
         <!-- ヘッダー -->
         <header class="header">
           <div></div>
-          <div id="fully-debug" style="
+          <!-- 動作確認用：/smarthome/?debug=1 で表示 -->
+          <div id="fully-debug" {% if not debug_panel %}hidden{% endif %} style="
                 position: fixed;
                 bottom: 10px;
                 left: 10px;
@@ -161,7 +143,7 @@
 
         <section class="dashboard-grid">
           {% for remote in remotes %}
-            <div class="device-card {{ remote.type }}-card" data-device-id="{{ remote.device_id }}" data-device-type="{{ remote.type }}" style="
+            <div class="device-card {{ remote.type }}-card" data-device-id="{{ remote.device_id }}" data-device-type="{{ remote.type }}" {% if remote.type == 'aircon' %}data-aircon-state="{{ remote.aircon_state }}"{% elif remote.type == 'light_detail' %}data-light-default="{{ remote.light_default }}"{% endif %} style="
                         grid-column: {{ remote.x|add:1 }}
                             / span {{ remote.width }};
 
@@ -240,8 +222,8 @@
                       <div class="subtitle">{{ remote.sub_title }}</div>
                     </div>
                   </div>
-                  <div class="power-switch off" id="detail-light-power">
-                    <span class="power-label" id="detail-power-label" data-command-name="ON">OFF</span>
+                  <div class="power-switch off">
+                    <span class="power-label">OFF</span>
                     <span class="switch-knob"></span>
                   </div>
                 </div>
@@ -249,17 +231,17 @@
                 <div class="detail-light-center-layout">
                   <!-- 上段ツールバー：プリセット / 色変更詳細 / リセット -->
                   <div class="light-top-bar">
-                    <button type="button" class="color-detail-btn" id="btn-open-palette" title="RGB詳細パレットを開く">
-                      <span class="color-indicator" id="current-color-dot"></span>
+                    <button type="button" class="color-detail-btn" title="RGB詳細パレットを開く">
+                      <span class="color-indicator"></span>
                       <span>色詳細 ▾</span>
                     </button>
 
-                    <button type="button" class="reset-btn" id="btn-light-reset" title="初期状態に戻す"><span>↺ リセット</span></button>
+                    <button type="button" class="reset-btn" title="デフォルト状態に戻す"><span>↺ リセット</span></button>
                   </div>
 
                   <!-- 中央：メイン電球プレビュー（状態の中心） -->
                   <div class="light-center-visual">
-                    <div class="bulb-halo" id="bulb-glow">
+                    <div class="bulb-halo">
                       <span class="bulb-icon">💡</span>
                     </div>
                   </div>
@@ -269,11 +251,11 @@
                     <div class="slider-group">
                       <div class="slider-header">
                         <span class="slider-label">明るさ</span>
-                        <span class="slider-val" id="val-brightness">80%</span>
+                        <span class="slider-val" data-value="brightness">80%</span>
                       </div>
                       <div class="slider-track-wrap">
                         <span class="slider-icon">🌑</span>
-                        <input type="range" min="1" max="100" value="80" class="light-slider brightness-slider" id="slider-brightness" data-command-name="bright-set" />
+                        <input type="range" min="1" max="100" value="80" class="light-slider brightness-slider" />
                         <span class="slider-icon">☀️</span>
                       </div>
                     </div>
@@ -281,24 +263,24 @@
                     <div class="slider-group">
                       <div class="slider-header">
                         <span class="slider-label">色温度</span>
-                        <span class="slider-val" id="val-temp">4000K</span>
+                        <span class="slider-val" data-value="temp">4000K</span>
                       </div>
                       <div class="slider-track-wrap">
                         <span class="slider-icon">🧡</span>
-                        <input type="range" min="2700" max="6500" step="100" value="4000" class="light-slider temp-slider" id="slider-temp" data-command-name="temperature-set" />
+                        <input type="range" min="2700" max="6500" step="100" value="4000" class="light-slider temp-slider" />
                         <span class="slider-icon">💙</span>
                       </div>
                     </div>
                   </div>
 
                   <!-- RGB詳細カラーパレット（オーバーレイ） -->
-                  <div class="rgb-palette-overlay hidden" id="rgb-palette-overlay">
+                  <div class="rgb-palette-overlay hidden">
                     <div class="palette-header">
                       <span>RGB カラー詳細選択</span>
-                      <button type="button" class="close-palette" id="btn-close-palette">✕</button>
+                      <button type="button" class="close-palette">✕</button>
                     </div>
                     <div class="palette-body">
-                      <input type="color" id="native-color-picker" value="#ffbe53" />
+                      <input type="color" id="color-picker-{{ forloop.counter }}" value="#ffbe53" />
                       <div class="custom-palette-grid">
                         <button type="button" class="palette-cell" style="background:#ff4d4f" data-color="#ff4d4f"></button>
                         <button type="button" class="palette-cell" style="background:#ff7a45" data-color="#ff7a45"></button>
@@ -314,9 +296,9 @@
                       <div class="palette-footer">
                         <div class="hex-input-wrap">
                           <span class="hex-label">HEX:</span>
-                          <input type="text" id="hex-input" value="#FFBE53" maxlength="7" />
+                          <input type="text" value="#FFBE53" maxlength="7" />
                         </div>
-                        <label class="native-picker-trigger" for="native-color-picker">ホイール 🎨</label>
+                        <label class="native-picker-trigger" for="color-picker-{{ forloop.counter }}">ホイール 🎨</label>
                       </div>
                     </div>
                   </div>
@@ -341,41 +323,41 @@
                   <!-- 温度ダイヤル & プラス/マイナスボタン -->
                   <div class="temperature-dial">
                     <div class="dial-inner">
-                      <div class="temperature" id="temp-display" data-command-name="AirC_temp_display">
+                      <div class="temperature">
                         24<span>°C</span>
                       </div>
                       <div class="setting-label">設定温度</div>
                     </div>
-                    <button type="button" class="temp-btn minus" id="btn-temp-minus" aria-label="温度を下げる" data-command-name="AirC_temp_down">−</button>
-                    <button type="button" class="temp-btn plus" id="btn-temp-plus" aria-label="温度を上げる" data-command-name="AirC_temp_up">+</button>
+                    <button type="button" class="temp-btn minus" aria-label="温度を下げる" data-aircon="minus">−</button>
+                    <button type="button" class="temp-btn plus" aria-label="温度を上げる" data-aircon="plus">+</button>
                   </div>
 
                   <!-- ステータス・操作エリア -->
                   <div class="aircon-status">
                     <!-- 運転モード切り替えボタン -->
-                    <button type="button" class="status-item clickable" id="btn-mode" data-command-name="AirC_mode">
-                      <div class="status-icon" id="mode-icon">❄</div>
+                    <button type="button" class="status-item clickable" data-aircon="mode">
+                      <div class="status-icon">❄</div>
                       <div class="status-details">
-                        <div class="status-value" id="mode-value">冷房</div>
+                        <div class="status-value">冷房</div>
                         <div class="status-label">運転モード</div>
                       </div>
                     </button>
 
                     <!-- 風量切り替えボタン -->
-                    <button type="button" class="status-item clickable" id="btn-fan" data-command-name="AirC_fan">
+                    <button type="button" class="status-item clickable" data-aircon="fan">
                       <div class="status-icon">💨</div>
                       <div class="status-details">
-                        <div class="status-value" id="fan-value">自動</div>
+                        <div class="status-value">自動</div>
                         <div class="status-label">風量</div>
                       </div>
                     </button>
 
-                    <!-- 室温表示（固定表示） -->
+                    <!-- 室温・湿度（取得元はデバイス画面で設定） -->
                     <div class="status-item">
                       <div class="status-icon">🌡</div>
                       <div class="status-details">
-                        <div class="status-value">26°C</div>
-                        <div class="status-label">室温</div>
+                        <div class="status-value" data-climate>--</div>
+                        <div class="status-label">室温 / 湿度</div>
                       </div>
                     </div>
                   </div>
@@ -391,7 +373,7 @@
                     </div>
                   </div>
                   <div class="power-switch off" id="tv-power">
-                    <span class="power-label" id="tv-power-label">ON</span>
+                    <span class="power-label" id="tv-power-label">OFF</span>
                     <span class="switch-knob"></span>
                   </div>
                 </div>
@@ -536,7 +518,7 @@
                 <div class="plug-content">
                   <!-- 左側：プラグアイコン ＆ リアルタイム電力 -->
                   <div class="plug-status-section">
-                    <div class="plug-socket-icon active" id="plug-socket-visual">
+                    <div class="plug-socket-icon">
                       <div class="socket-holes">
                         <span class="hole"></span>
                         <span class="hole"></span>
@@ -544,8 +526,8 @@
                     </div>
                     <div class="power-stat-group">
                       <div class="power-stat-label">現在の電力</div>
-                      <div class="power-stat-val" id="current-watts">
-                        15<span>W</span>
+                      <div class="power-stat-val">
+                        --<span>W</span>
                       </div>
                     </div>
                   </div>
@@ -554,10 +536,10 @@
                   <div class="plug-graph-section">
                     <div class="today-usage-row">
                       <span class="usage-label">今日の使用量</span>
-                      <span class="usage-val" id="today-kwh">0.32 <span>kWh</span></span>
+                      <span class="usage-val">-- <span>kWh</span></span>
                     </div>
 
-                    <!-- リアルタイム電力波形SVG -->
+                    <!-- 今日の時間別の電力 -->
                     <div class="plug-wave-container">
                       <svg class="plug-wave-svg" viewBox="0 0 120 40" preserveAspectRatio="none">
                         <defs>
@@ -566,8 +548,8 @@
                             <stop offset="100%" stop-color="#008cff" stop-opacity="0.0" />
                           </linearGradient>
                         </defs>
-                        <path class="wave-area" d="M 0 35 Q 20 15, 40 28 T 80 18 T 120 22 L 120 40 L 0 40 Z" />
-                        <path class="wave-line" d="M 0 35 Q 20 15, 40 28 T 80 18 T 120 22" />
+                        <path class="wave-area" />
+                        <path class="wave-line" />
                       </svg>
                     </div>
                   </div>
@@ -599,126 +581,58 @@
              grid-row: 11 / span 2;">
             <div class="energy-main">
               <div class="energy-title">⚡ 今日の電力使用量</div>
-
-              <div class="energy-number">
-                {{ today_power }}
-                <span>kWh</span>
-              </div>
+              <div class="energy-number"><b data-power="today">--</b><span>kWh</span></div>
             </div>
 
-            <div class="energy-chart">
-              <div class="bar b1"></div>
-              <div class="bar b2"></div>
-              <div class="bar b3"></div>
-              <div class="bar b4"></div>
-              <div class="bar b5"></div>
-              <div class="bar b6"></div>
-              <div class="bar b7"></div>
-              <div class="bar b8"></div>
-              <div class="bar b9"></div>
-              <div class="bar b10"></div>
-              <div class="bar b11"></div>
-              <div class="bar b12"></div>
-
-              <div class="chart-label">0時 4時 8時 12時 16時 20時 24時</div>
+            <div class="energy-chart-area">
+              <div class="energy-chart">
+                {% for value in power.hourly %}<div class="bar"></div>{% endfor %}
+              </div>
+              <div class="chart-label">
+                <span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>24時</span>
+              </div>
             </div>
 
             <div class="month-energy">
               <div class="month-title">今月の使用量</div>
-
-              <div class="month-number">
-                {{ month_power }}
-                <span>kWh</span>
-              </div>
-
-              <div class="month-target">目標 {{ month_target }} kWh</div>
-
-              <div class="target-bar">
-                <div class="target-value"></div>
-              </div>
+              <div class="month-number"><b data-power="month">--</b><span>kWh</span></div>
+              {% if setting.month_target_kwh %}
+                <div class="month-target">目標 {{ setting.month_target_kwh|floatformat }} kWh</div>
+                <div class="target-bar">
+                  <div class="target-value" data-target="{{ setting.month_target_kwh|unlocalize }}"></div>
+                </div>
+              {% endif %}
             </div>
           </div>
 
-          <!--  =====================
-                 シーンボタン
-            ======================  -->
-
-          <div class="scene-buttons" style="
-             grid-column: 11 / span 6;
-             grid-row: 11 / span 2;    ">
-            <button class="scene-button away">
-              <div class="scene-icon">▣</div>
-
-              <div>外出モード</div>
-            </button>
-
-            <button class="scene-button all-light">
-              <div class="scene-icon">💡</div>
-
-              <div>全消灯</div>
-            </button>
-
-            <button class="scene-button all-off">
-              <div class="scene-icon">◉</div>
-
-              <div>全機器OFF</div>
-            </button>
-          </div>
+          <!-- 外出モード -->
+          <button type="button" id="away-button" class="away-box{% if setting.away_mode %} active{% endif %}"
+                  data-url="{% url 'smarthome_away' %}" data-count="{{ away_count }}"
+                  style="grid-column: 11 / span 6; grid-row: 11 / span 2;">
+            <span class="away-header">
+              <span class="away-icon">⬟</span>
+              <span class="away-title">外出モード</span>
+              <span class="mini-switch">
+                <span data-away="label">OFF</span>
+                <span class="mini-knob"></span>
+              </span>
+            </span>
+            <span class="away-description"></span>
+          </button>
         </section>
       </main>
     </div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+{{ power|json_script:"power-data" }}
 {{ screensaver_media|json_script:"screensaver-data" }}
+<script>window.SCREENSAVER_IDLE_SECONDS = {{ setting.screensaver_idle_seconds|unlocalize }}</script>
+<script src="{% static 'smarthome/js/dashboard.js' %}"></script>
 <script src="{% static 'smarthome/js/screensaver.js' %}"></script>
 
     <script>
       // ============================================================
       // SmartHome JavaScript
       // ============================================================
-      
-      // ─────────────────────────────────────────
-      // 0. 共通設定・変数
-      // ─────────────────────────────────────────
-      
-      // モード・風量の変換マップ
-      const MODE_MAP = {
-        自動: 1,
-        冷房: 2,
-        ドライ: 3,
-        除湿: 3,
-        送風: 4,
-        暖房: 5
-      }
-      
-      const FAN_MAP = {
-        自動: 1,
-        微風: 2,
-        弱: 2,
-        中: 3,
-        強: 4
-      }
-      
-      // 操作直後のデバイスを一時的に同期から保護する
-      // deviceId -> 有効期限タイムスタンプ
-      const pendingDeviceProtections = new Map()
-      
-      function protectDeviceUI(deviceId, durationMs = 4500) {
-        if (!deviceId) return
-      
-        pendingDeviceProtections.set(deviceId, Date.now() + durationMs)
-      }
-      
-      function isDeviceProtected(deviceId) {
-        const expireTime = pendingDeviceProtections.get(deviceId)
-      
-        if (!expireTime) return false
-      
-        if (Date.now() > expireTime) {
-          pendingDeviceProtections.delete(deviceId)
-          return false
-        }
-      
-        return true
-      }
       
       // ─────────────────────────────────────────
       // 0-1. 共通ロック管理
@@ -972,78 +886,6 @@
       })
       
       // ─────────────────────────────────────────
-      // 2. エアコン個別操作
-      // ─────────────────────────────────────────
-      
-      document.addEventListener('DOMContentLoaded', () => {
-        let currentTemp = 24
-        let modeIndex = 0
-        let fanIndex = 0
-      
-        const modes = [
-          { label: '冷房', icon: '❄' },
-          { label: '暖房', icon: '☀️' },
-          { label: '除湿', icon: '💧' },
-          { label: '送風', icon: '🍃' },
-          { label: '自動', icon: '🌡️' }
-        ]
-      
-        const fanSpeeds = ['自動', '弱', '中', '強']
-      
-        const tempDisplay = document.getElementById('temp-display')
-      
-        const btnTempMinus = document.getElementById('btn-temp-minus')
-        const btnTempPlus = document.getElementById('btn-temp-plus')
-      
-        const btnMode = document.getElementById('btn-mode')
-        const modeValue = document.getElementById('mode-value')
-        const modeIcon = document.getElementById('mode-icon')
-      
-        const btnFan = document.getElementById('btn-fan')
-        const fanValue = document.getElementById('fan-value')
-      
-        btnTempMinus?.addEventListener('click', () => {
-          if (currentTemp > 16) {
-            currentTemp--
-      
-            if (tempDisplay) {
-              tempDisplay.innerHTML = `${currentTemp}<span>°C</span>`
-            }
-          }
-        })
-      
-        btnTempPlus?.addEventListener('click', () => {
-          if (currentTemp < 30) {
-            currentTemp++
-      
-            if (tempDisplay) {
-              tempDisplay.innerHTML = `${currentTemp}<span>°C</span>`
-            }
-          }
-        })
-      
-        btnMode?.addEventListener('click', () => {
-          modeIndex = (modeIndex + 1) % modes.length
-      
-          if (modeValue) {
-            modeValue.textContent = modes[modeIndex].label
-          }
-      
-          if (modeIcon) {
-            modeIcon.textContent = modes[modeIndex].icon
-          }
-        })
-      
-        btnFan?.addEventListener('click', () => {
-          fanIndex = (fanIndex + 1) % fanSpeeds.length
-      
-          if (fanValue) {
-            fanValue.textContent = fanSpeeds[fanIndex]
-          }
-        })
-      })
-      
-      // ─────────────────────────────────────────
       // 3. テレビ個別操作
       // ─────────────────────────────────────────
       
@@ -1062,151 +904,6 @@
           channelOverlay?.classList.add('hidden')
         })
       
-        document.querySelectorAll('[data-key]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const key = btn.getAttribute('data-key')
-      
-            if (typeof handleCommand === 'function') {
-              handleCommand(key)
-            }
-      
-            if (key && key.startsWith('ch-')) {
-              channelOverlay?.classList.add('hidden')
-            }
-          })
-        })
-      })
-      
-      // ─────────────────────────────────────────
-      // 4. ライト詳細操作
-      // ─────────────────────────────────────────
-      
-      document.addEventListener('DOMContentLoaded', () => {
-        const DEFAULT_CONFIG = {
-          brightness: 80,
-          temp: 4000,
-          color: '#FFBE53'
-        }
-      
-        const sliderBrightness = document.getElementById('slider-brightness')
-      
-        const valBrightness = document.getElementById('val-brightness')
-      
-        const sliderTemp = document.getElementById('slider-temp')
-      
-        const valTemp = document.getElementById('val-temp')
-      
-        const bulbGlow = document.getElementById('bulb-glow')
-      
-        const currentColorDot = document.getElementById('current-color-dot')
-      
-        const btnReset = document.getElementById('btn-light-reset')
-      
-        const paletteOverlay = document.getElementById('rgb-palette-overlay')
-      
-        const btnOpenPalette = document.getElementById('btn-open-palette')
-      
-        const btnClosePalette = document.getElementById('btn-close-palette')
-      
-        const nativePicker = document.getElementById('native-color-picker')
-      
-        const hexInput = document.getElementById('hex-input')
-      
-        btnOpenPalette?.addEventListener('click', () => {
-          paletteOverlay?.classList.remove('hidden')
-        })
-      
-        btnClosePalette?.addEventListener('click', () => {
-          paletteOverlay?.classList.add('hidden')
-        })
-      
-        sliderBrightness?.addEventListener('input', (e) => {
-          const val = e.target.value
-      
-          if (valBrightness) {
-            valBrightness.textContent = `${val}%`
-          }
-      
-          if (bulbGlow) {
-            bulbGlow.style.opacity = Math.max(val / 100, 0.2)
-          }
-        })
-      
-        sliderTemp?.addEventListener('input', (e) => {
-          if (valTemp) {
-            valTemp.textContent = `${e.target.value}K`
-          }
-        })
-      
-        document.querySelectorAll('.preset-dot, .palette-cell').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const color = btn.getAttribute('data-color')
-      
-            if (color) {
-              applyColor(color)
-            }
-          })
-        })
-      
-        nativePicker?.addEventListener('input', (e) => {
-          applyColor(e.target.value)
-        })
-      
-        hexInput?.addEventListener('change', (e) => {
-          let val = e.target.value.trim()
-      
-          if (!val.startsWith('#')) {
-            val = '#' + val
-          }
-      
-          if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
-            applyColor(val)
-          }
-        })
-      
-        btnReset?.addEventListener('click', () => {
-          if (sliderBrightness) {
-            sliderBrightness.value = DEFAULT_CONFIG.brightness
-          }
-      
-          if (valBrightness) {
-            valBrightness.textContent = `${DEFAULT_CONFIG.brightness}%`
-          }
-      
-          if (bulbGlow) {
-            bulbGlow.style.opacity = DEFAULT_CONFIG.brightness / 100
-          }
-      
-          if (sliderTemp) {
-            sliderTemp.value = DEFAULT_CONFIG.temp
-          }
-      
-          if (valTemp) {
-            valTemp.textContent = `${DEFAULT_CONFIG.temp}K`
-          }
-      
-          applyColor(DEFAULT_CONFIG.color)
-        })
-      
-        function applyColor(color) {
-          if (currentColorDot) {
-            currentColorDot.style.backgroundColor = color
-          }
-      
-          if (nativePicker) {
-            nativePicker.value = color
-          }
-      
-          if (hexInput) {
-            hexInput.value = color.toUpperCase()
-          }
-      
-          if (bulbGlow) {
-            bulbGlow.style.boxShadow = `0 0 20px ${color}`
-      
-            bulbGlow.style.background = `radial-gradient(circle, ${color}55 0%, rgba(17, 29, 45, 0) 70%)`
-          }
-        }
       })
       
       // ─────────────────────────────────────────
@@ -1293,294 +990,6 @@
           console.log('Sending Shutdown Command (RPC / SSH / Agent)...')
         })
       })
-      
-      // ─────────────────────────────────────────
-      // 6. ON/OFF トグルスイッチ
-      // ─────────────────────────────────────────
-      
-      document.addEventListener('DOMContentLoaded', () => {
-        document.addEventListener('click', (e) => {
-          const sw = e.target.closest('.power-switch')
-      
-          if (!sw) return
-      
-          const label = sw.querySelector('.power-label')
-      
-          const isCurrentlyOn = sw.classList.contains('on')
-      
-          if (isCurrentlyOn) {
-            sw.classList.remove('on')
-            sw.classList.add('off')
-      
-            sw.dataset.commandName = 'OFF'
-      
-            if (label) {
-              label.textContent = 'OFF'
-            }
-          } else {
-            sw.classList.remove('off')
-            sw.classList.add('on')
-      
-            sw.dataset.commandName = 'ON'
-      
-            if (label) {
-              label.textContent = 'ON'
-            }
-          }
-        })
-      })
-      
-      // ─────────────────────────────────────────
-      // 7. 送信ハンドル & クリック監視
-      //    更新 + 保護ガード
-      // ─────────────────────────────────────────
-      
-      document.addEventListener('DOMContentLoaded', () => {
-        window.sendDeviceAction = async function (deviceId, commandName, parameter = null) {
-          if (!deviceId || !commandName) {
-            console.warn('パラメータが不足しています:', { deviceId, commandName })
-      
-            return
-          }
-      
-          const csrfToken =
-            document.querySelector('[name=csrfmiddlewaretoken]')?.value ||
-            document.cookie
-              .split('; ')
-              .find((row) => row.startsWith('csrftoken='))
-              ?.split('=')[1]
-      
-          const formData = new FormData()
-      
-          formData.append('device_id', deviceId)
-          formData.append('command_name', commandName)
-      
-          if (parameter) {
-            formData.append('parameter', parameter)
-          }
-      
-          try {
-            const response = await fetch('', {
-              method: 'POST',
-              headers: {
-                'X-CSRFToken': csrfToken
-              },
-              body: formData
-            })
-      
-            if (!response.ok) {
-              throw new Error(`HTTP ${response.status}`)
-            }
-      
-            const data = await response.json()
-      
-            console.log('送信結果:', data)
-      
-            if (data.status !== 'success') {
-              console.error('送信エラー:', data.message)
-            } else if (data.result && data.result.message === 'unknown command') {
-              console.error('送信エラー:', data.result.message)
-            }
-          } catch (error) {
-            console.error('通信エラー:', error)
-          }
-        }
-      
-        // 全ボタンクリックの一括ハンドラ
-        document.addEventListener('click', async (e) => {
-          const btn = e.target.closest('[data-command-name]')
-      
-          if (!btn) return
-      
-          const card = btn.closest('[data-device-id]')
-      
-          const deviceId = card ? card.dataset.deviceId : null
-      
-          let commandName = btn.dataset.commandName
-          let parameter = null
-      
-          // 操作したデバイスを4.5秒間同期から保護
-          if (deviceId) {
-            protectDeviceUI(deviceId, 4500)
-          }
-      
-          if (commandName === 'bright-set') {
-            parameter = btn.closest('#slider-brightness')?.value
-          } else if (commandName === 'temperature-set') {
-            parameter = btn.closest('#slider-temp')?.value
-          } else if (['AirC_temp_display', 'AirC_temp_down', 'AirC_temp_up', 'AirC_fan', 'AirC_mode'].includes(commandName) || card?.dataset.deviceType === 'aircon') {
-            const powerSwitch = card ? card.querySelector('.power-switch') : null
-      
-            const status = powerSwitch?.classList.contains('on') ? 'on' : 'off'
-      
-            const tempElem = card ? card.querySelector('.temperature') : null
-      
-            const temp = tempElem ? parseInt(tempElem.textContent.replace(/[^\d]/g, ''), 10) : null
-      
-            const modeText = card ? card.querySelector('.status-value')?.textContent : null
-      
-            const modeNumber = MODE_MAP[modeText] ?? 2
-      
-            const fanText = card ? card.querySelector('.fan_value')?.textContent.trim() : null
-      
-            const fanNumber = FAN_MAP[fanText] ?? 1
-      
-            commandName = 'AirC_set_all'
-      
-            parameter = `${temp},${modeNumber},${fanNumber},${status}`
-          }
-      
-          if (deviceId && commandName) {
-            // デバイス操作を送信
-            await window.sendDeviceAction(deviceId, commandName, parameter)
-      
-            // クラウド反映タイムラグを待ってから同期
-            setTimeout(() => {
-              syncAllDevices()
-            }, 2500)
-          }
-        })
-      })
-      
-      // ─────────────────────────────────────────
-      // 8. 状態反映関数
-      //    保護中デバイスの巻き戻りをスキップ
-      // ─────────────────────────────────────────
-      
-      function updateUIFromStatusData(data) {
-        Object.entries(data).forEach(([deviceId, res]) => {
-          const card = document.querySelector(`[data-device-id="${deviceId}"]`)
-      
-          if (!card) return
-      
-          // 操作直後のデバイスは上書きをスキップ
-          if (isDeviceProtected(deviceId)) {
-            console.log(`[${deviceId}] は操作直後のためUI上書きをスキップ`)
-      
-            return
-          }
-      
-          if (res.statusCode !== 100 || !res.body) {
-            console.warn(`[${deviceId}] ステータス取得エラー:`, res.message)
-      
-            return
-          }
-      
-          const status = res.body
-      
-          // 1. 電源トグル・ソケット発光アイコン
-          const powerState = status.power
-      
-          const powerSwitch = card.querySelector('.power-switch')
-      
-          const powerLabel = card.querySelector('.power-label')
-      
-          const socketVisual = card.querySelector('#plug-socket-visual')
-      
-          if (powerState) {
-            const isOn = powerState.toUpperCase() === 'ON'
-      
-            if (powerSwitch) {
-              powerSwitch.classList.toggle('on', isOn)
-              powerSwitch.classList.toggle('off', !isOn)
-            }
-      
-            if (powerLabel) {
-              powerLabel.textContent = isOn ? 'ON' : 'OFF'
-            }
-      
-            if (socketVisual) {
-              socketVisual.classList.toggle('active', isOn)
-            }
-          }
-      
-          // 2. 現在の消費電力
-          if (status.weight !== undefined) {
-            const currentWattsEl = card.querySelector('#current-watts')
-      
-            if (currentWattsEl) {
-              const watts = Math.round(status.weight * 10) / 10
-      
-              currentWattsEl.innerHTML = `${watts}<span>W</span>`
-            }
-          }
-      
-          // 3. 今日の使用量
-          if (status.electricityOfDay !== undefined) {
-            const todayKwhEl = card.querySelector('#today-kwh')
-      
-            if (todayKwhEl) {
-              const kwh = (status.electricityOfDay / 1000).toFixed(2)
-      
-              todayKwhEl.innerHTML = `${kwh} <span>kWh</span>`
-            }
-          }
-      
-          // 4. 明るさスライダー
-          if (status.brightness !== undefined) {
-            const brightSlider = card.querySelector('.slider-brightness, #slider-brightness')
-      
-            if (brightSlider) {
-              brightSlider.value = status.brightness
-            }
-          }
-      
-          // 5. 温度
-          if (status.temperature !== undefined) {
-            const tempSlider = card.querySelector('.slider-temp, #slider-temp')
-      
-            const tempDisplay = card.querySelector('.temp-display')
-      
-            if (tempSlider) {
-              tempSlider.value = status.temperature
-            }
-      
-            if (tempDisplay) {
-              tempDisplay.textContent = `${status.temperature}℃`
-            }
-          }
-        })
-      }
-      
-      // ─────────────────────────────────────────
-      // 9. 一括ステータス同期
-      // ─────────────────────────────────────────
-      
-      let isDeviceSyncing = false
-      
-      async function syncAllDevices() {
-        // 同時に複数の同期を実行しない
-        if (isDeviceSyncing) {
-          console.log('[DeviceSync] 同期中のためスキップ')
-      
-          return
-        }
-      
-        isDeviceSyncing = true
-      
-        try {
-          console.log('[DeviceSync] 同期開始')
-      
-          const res = await fetch('/smarthome/api/devices/status/all/')
-      
-          if (!res.ok) {
-            throw new Error(`HTTP ${res.status}`)
-          }
-      
-          const data = await res.json()
-      
-          updateUIFromStatusData(data.devices || data)
-      
-          console.log('[DeviceSync] 同期完了')
-        } catch (err) {
-          console.error('一括ステータス取得失敗:', err)
-        } finally {
-          isDeviceSyncing = false
-        }
-      }
-      
-      // グローバル公開
-      window.syncAllDevices = syncAllDevices
       
       // ─────────────────────────────────────────
       // 10. 画面ロック管理　ローディング
