@@ -328,7 +328,7 @@ class XlsxTests(SimpleTestCase):
         result, sheet = self.apply({"売上": {"edits": [{"ref": "A1", "t": "s", "v": " <a> & b"}], "formulas": [{"ref": "D1", "f": "A1*2", "t": "e", "v": "#VALUE!"}]}})
         before = self.original.read("xl/worksheets/sheet1.xml").decode()
         expected = before.replace('<c r="A1" s="1"><v>1</v></c>', '<c r="A1" s="1" t="inlineStr"><is><t xml:space="preserve"> &lt;a&gt; &amp; b</t></is></c>').replace(
-            '<c r="D1"><f>A1*2</f><v>2</v></c>', '<c r="D1" t="e"><f>A1*2</f><v>#VALUE!</v></c>').replace(' spans="1:4"', "")
+            '<c r="D1"><f>A1*2</f><v>2</v></c>', '<c r="D1" t="e"><f>A1*2</f><v>#VALUE!</v></c>')
         self.assertEqual(sheet, expected)
         for name in ("xl/styles.xml", "xl/drawings/drawing1.xml", "xl/worksheets/sheet2.xml", "xl/worksheets/_rels/sheet1.xml.rels"):
             self.assertEqual(result.read(name), self.original.read(name))
@@ -362,6 +362,47 @@ class XlsxTests(SimpleTestCase):
         self.assertIn('<c r="A3"><v>5</v></c><c r="B3"><f>B1+1</f><v>1</v></c><c r="C3"><f>C1+1</f><v>1</v></c>', sheet)
         with self.assertRaises(xlsx.XlsxError):
             self.apply({"売上": {"edits": [{"ref": "A3", "t": "n", "v": 5}]}})
+
+    def test_changing_the_look_keeps_contents_and_other_settings(self):
+        look = {"bold": None, "size": 20, "fill": "#00FF00", "top": "2px solid #0000FF", "align": None, "valign": "middle"}
+        result, sheet = self.apply({"売上": {"looks": [{"refs": ["A1"], "look": look}, {"refs": ["D1", "E9"], "look": {"italic": True, "wrap": True, "z": "General"}}]}})
+        self.assertIn('<c r="A1" s="3"><v>1</v></c><c r="D1" s="4"><f>A1*2</f><v>2</v></c>', sheet)
+        self.assertIn('<row r="9"><c r="E9" s="4"/></row>', sheet)
+        styles = result.read("xl/styles.xml").decode()
+        self.assertIn('<font><sz val="20"/><color rgb="FFFF0000"/><name val="Meiryo"/></font><font><i/><sz val="11"/></font></fonts>', styles)
+        self.assertIn('<fgColor rgb="FF00FF00"/><bgColor indexed="64"/></patternFill></fill></fills>', styles)
+        self.assertIn('<border><left style="thin"><color indexed="10"/></left><top style="medium"><color rgb="FF0000FF"/></top><bottom style="double"/></border></borders>', styles)
+        self.assertIn('<alignment wrapText="1" vertical="center"/></xf><xf numFmtId="0" fontId="3" applyFont="1" applyNumberFormat="1" applyAlignment="1"><alignment wrapText="1"/></xf></cellXfs>', styles)
+        # 見た目だけの変更なら、計算のやり直しはいらない
+        self.assertEqual(result.read("xl/workbook.xml"), self.original.read("xl/workbook.xml"))
+        for bad in ({"fill": "red"}, {"top": "9px solid #000000"}, {"size": 0}, {"align": "x"}, {"z": ""}):
+            with self.subTest(bad=bad), self.assertRaises(xlsx.XlsxError):
+                self.apply({"売上": {"looks": [{"refs": ["A1"], "look": bad}]}})
+
+    def test_widths_heights_and_merges(self):
+        _, sheet = self.apply({"売上": {"rows": {"1": 45, "4": 22.5, "9": 10}, "cols": {"B": 30, "D": 5}, "merge": ["A7:B8", "D7:E7"]}})
+        self.assertIn('<row r="1" spans="1:4" ht="45" customHeight="1">', sheet)
+        self.assertIn('<row r="4" ht="22.5" customHeight="1"/><row r="5"/><row r="9" ht="10" customHeight="1"/></sheetData><mergeCells count="2">', sheet)
+        self.assertIn('<cols><col width="30" customWidth="1" min="2" max="2"/><col min="4" max="4" width="5" style="2" customWidth="1"/></cols>', sheet)
+        data = sheet.encode()
+        self.assertNotIn(b"mergeCells", xlsx._set_merges(data, [], ["A7:B8", "D7:E7"], []))
+        for area in ("B8:C9", "A20"):
+            with self.assertRaises(xlsx.XlsxError):
+                xlsx._set_merges(data, [area], [], [])
+        with self.assertRaises(xlsx.XlsxError):  # テーブルの中
+            self.apply({"売上": {"merge": ["F2:G2"]}})
+        split = xlsx._set_column_widths(b'<w><cols><col min="1" max="5" width="9" style="1"/></cols><sheetData/></w>', {"C": 20}).decode()
+        self.assertIn('<col min="1" max="2" width="9" style="1"/><col min="3" max="3" width="20" style="1" customWidth="1"/><col min="4" max="5" width="9" style="1"/>', split)
+
+    def test_new_sheet(self):
+        edits = {"edits": [{"ref": "B2", "t": "n", "v": 5}]}
+        result, _ = self.apply({"追加 & 1": {"new": True, **edits}, "追加2": {"new": True}})
+        self.assertIn('<sheetData><row r="2"><c r="B2"><v>5</v></c></row></sheetData>', result.read("xl/worksheets/sheet3.xml").decode())
+        with xlsx._Package(result.fp) as package:
+            self.assertEqual(package.sheets(), {"売上": "xl/worksheets/sheet1.xml", "別": "xl/worksheets/sheet2.xml", "追加 & 1": "xl/worksheets/sheet3.xml", "追加2": "xl/worksheets/sheet4.xml"})
+        for name in ("売上", "a/b", "", "x" * 32, "'a"):
+            with self.subTest(name=name), self.assertRaises(xlsx.XlsxError):
+                self.apply({name: {"new": True}})
 
     def test_look(self):
         look = xlsx.read_look(BytesIO(make_xlsx()))
