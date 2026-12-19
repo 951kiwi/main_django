@@ -877,11 +877,24 @@
     return source.split(/("(?:[^"]|"")*"|'(?:[^']|'')*')/).map((part, i) => i % 2 ? part
       : part.replace(/(?:_xlfn\.)?(?:_xlws\.)?([\p{L}_][\p{L}\p{N}_.]*)(?=\s*\()/giu, (_, name) => (NEWER.has(name.toUpperCase()) ? "_xlfn." : "") + name.toUpperCase())).join("");
   }
+  const MOVABLE = new RegExp("(?<![\\p{L}\\p{N}_.$])(?:" + [
+    "(\\$?)([A-Za-z]{1,3})(\\$?)([1-9]\\d{0,6})(?![\\p{L}\\p{N}_(.!])",
+    "(\\$?)([A-Za-z]{1,3}):(\\$?)([A-Za-z]{1,3})(?![\\p{L}\\p{N}_(.!])",
+    "(\\$?)([1-9]\\d{0,6}):(\\$?)([1-9]\\d{0,6})(?![\\p{L}\\p{N}_.])",
+  ].join("|") + ")", "gu");
+  /** 数式を別のセルへ写すときに、$ の付いていない番地をずらす */
+  function moveRefs(source, rows, cols) {
+    const row = (fixed, text) => { const n = Number(text) + (fixed ? 0 : rows); return n < 1 || n > MAX_ROW + 1 ? null : fixed + n; };
+    const col = (fixed, text) => { const n = colIndex(text) + (fixed ? 0 : cols); return n < 0 || n > MAX_COL ? null : fixed + colName(n); };
+    const join = (a, b, mark) => a === null || b === null ? REF : a + mark + b;
+    return source.split(/("(?:[^"]|"")*"|'(?:[^']|'')*')/).map((part, i) => i % 2 ? part : part.replace(MOVABLE, (...m) =>
+      m[2] ? join(col(m[1], m[2]), row(m[3], m[4]), "") : m[6] ? join(col(m[5], m[6]), col(m[7], m[8]), ":") : join(row(m[9], m[10]), row(m[11], m[12]), ":"))).join("");
+  }
   /** ファイル内の数式 → 画面に見せる形 */
   const toDisplay = source => source.replace(/_xlfn\.(?:_xlws\.)?/gi, "");
 
   return {
-    parse, evaluate, unknownFunctions, toFile, toDisplay, japaneseFormat, parseNumber, parseDate, parseTime, colName, colIndex,
+    parse, evaluate, unknownFunctions, toFile, toDisplay, shift: moveRefs, japaneseFormat, parseNumber, parseDate, parseTime, colName, colIndex,
     FormulaError, Unsupported, Cycle, ParseError, functionNames: Object.keys(FUNCTIONS).sort(),
   };
 });

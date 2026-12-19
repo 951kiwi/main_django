@@ -145,6 +145,7 @@ def excel_editor(request):
         raise Http404("この編集画面は .xlsx ファイル専用です。")
     return render(request, "nas/excel_editor.html", {
         "item": item,
+        "font_sizes": (8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72),
         "editor_config": {
             "contentUrl": _file_url("nas:file_content", item),
             "lookUrl": _file_url("nas:excel_look", item),

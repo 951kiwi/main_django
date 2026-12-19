@@ -8,33 +8,62 @@
 body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,sans-serif}
 header{padding:12px 20px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 h1{font-size:18px;margin:0;overflow-wrap:anywhere}a{color:#9acaff}
-.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 20px;background:var(--panel)}
-button,select{font:inherit;border:0;border-radius:6px;padding:8px 12px;background:var(--accent);color:#061326;font-weight:700;cursor:pointer}button:disabled{opacity:.6}
+.toolbar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:8px 20px;background:var(--panel)}
+.toolbar i{width:1px;height:22px;margin:0 4px;background:var(--line)}
+.toolbar button,.toolbar select,summary,.toolbar input:not([type=color]){font:inherit;font-size:13px;min-height:32px;border:1px solid var(--line);border-radius:6px;padding:4px 9px;background:#1a2942;color:var(--text);cursor:pointer}
+.toolbar input:not([type=color]){background:#fff;color:#111;cursor:text}
+.toolbar button:hover,summary:hover{background:#263a5c}.toolbar button:disabled{opacity:.4;cursor:default}.toolbar button[aria-pressed=true]{background:#2d5f9e;border-color:var(--accent)}
+.toolbar button.main{background:var(--accent);color:#061326;font-weight:700;padding:4px 16px;margin-right:6px}
+details{position:relative}summary{list-style:none;display:flex;align-items:center;user-select:none}summary::-webkit-details-marker{display:none}summary.color{box-shadow:inset 0 -4px var(--now,transparent)}
+.choices{position:absolute;z-index:20;top:36px;left:0;display:grid;grid-template-columns:repeat(6,26px);gap:5px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0008}
+.choices.list{grid-template-columns:110px}.choices .wide{grid-column:1/-1;font-size:13px}.toolbar .swatch{min-height:26px;width:26px;padding:0;border:1px solid #8aa}
 .muted{color:var(--muted);font-size:12px}.notice{padding:8px 20px;background:#3a2c12;color:#ffd89a;font-size:13px}
-#formula-bar{display:flex;align-items:center;gap:10px;padding:8px 20px;background:#17243a}
-#cell-address{width:64px;background:#fff;color:#111;padding:6px;border-radius:6px;text-align:center;font-weight:700}
-#cell-kind{min-width:32px;color:var(--muted);font-size:12px}
-#formula-input{flex:1;min-width:160px;padding:7px 10px;border:1px solid #718096;border-radius:6px;background:#fff;color:#111;font:14px ui-monospace,monospace}
+#formula-bar{display:flex;align-items:flex-start;gap:10px;padding:8px 20px;background:#17243a}
+#cell-address{min-width:72px;background:#fff;color:#111;padding:6px;border-radius:6px;text-align:center;font-weight:700}
+#cell-kind{min-width:32px;padding-top:8px;color:var(--muted);font-size:12px}
+#formula-input{flex:1;min-width:160px;padding:7px 10px;border:1px solid #718096;border-radius:6px;background:#fff;color:#111;font:14px/1.4 ui-monospace,monospace;height:36px;min-height:36px;max-height:200px;resize:vertical}
 #hint{min-height:20px;padding:0 20px;background:#17243a;color:var(--muted);font:12px ui-monospace,monospace}
 #grid-wrap{flex:1;overflow:auto;min-height:0}
 table{border-collapse:separate;border-spacing:0;background:#fff;color:#111}
 table{table-layout:fixed}
 th,td{border:solid #d2d8e1;border-width:0 1px 1px 0;padding:0 4px;white-space:nowrap;overflow:hidden;line-height:1.25}
-th{background:#e9eef5;position:sticky;top:0;z-index:1;font-weight:600}.rowhead{left:0;text-align:center}thead th:first-child{left:0;z-index:2}
+th{background:#e9eef5;position:sticky;top:0;z-index:3;font-weight:600;user-select:none;cursor:pointer}.rowhead{left:0;z-index:2;text-align:center}thead th:first-child{left:0;z-index:4}th.active{background:#c9dcf5}
+.col-handle,.row-handle{position:absolute;touch-action:none}.col-handle{top:0;right:0;width:8px;height:100%;cursor:col-resize}.row-handle{left:0;bottom:0;width:100%;height:6px;cursor:row-resize}.col-handle:hover,.row-handle:hover{background:#2385ff}
+#canvas{position:relative;width:max-content}
+#selection{position:absolute;z-index:1;border:2px solid #2385ff;background:#2385ff1f;pointer-events:none}#fill-handle{position:absolute;right:-5px;bottom:-5px;width:9px;height:9px;background:#2385ff;border:1px solid #fff;pointer-events:auto;cursor:crosshair}
+#cell-input{position:absolute;z-index:1;opacity:0;margin:0;padding:1px 3px;border:2px solid #2385ff;border-radius:0;outline:none;resize:none;overflow:hidden;background:#fff;color:#111;font-family:inherit;line-height:1.25;white-space:pre;pointer-events:none}#cell-input.editing{opacity:1;pointer-events:auto}
 td{text-overflow:ellipsis;vertical-align:bottom;outline:none;cursor:cell}td.spill{overflow:visible}td.wrap{white-space:pre-wrap;overflow-wrap:anywhere}table.plain td{border-color:transparent}
-.number{text-align:right}.center{text-align:center}td.selected{box-shadow:inset 0 0 0 2px #2385ff}
-#status{padding:8px 20px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;white-space:pre-wrap}#status.error{color:var(--danger)}
+.number{text-align:right}.center{text-align:center}td{user-select:none}
+#tabs{display:flex;gap:2px;overflow-x:auto;flex-shrink:0;padding:0 12px;background:#17243a;border-top:1px solid var(--line)}
+#tabs button{font:inherit;font-size:13px;flex-shrink:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:7px 16px;border:0;border-radius:0 0 6px 6px;background:#21324f;color:var(--muted);cursor:pointer}#tabs button:hover{color:var(--text)}
+#tabs button[aria-selected=true]{background:#fff;color:#0b3d7a;font-weight:700}#tabs .add{background:none;font-size:16px;padding:4px 12px}#tabs input{font:inherit;width:140px;border:2px solid var(--accent);background:#fff;color:#111}
+#foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:6px 20px;min-height:32px;color:var(--muted);font-size:13px}#status.error{color:var(--danger)}#totals{margin-left:auto;color:var(--text)}
+@media(max-width:700px){.toolbar{flex-wrap:nowrap;overflow-x:auto;padding:8px 10px}.toolbar>*{flex-shrink:0}.choices{position:fixed;top:auto;left:10px}}
 </style></head><body>
 <header><h1>📊 {{ item.name }}</h1><a href="{% url 'nas:manager' %}{% if item.folder %}?folder={{ item.folder|urlencode }}{% endif %}">← ファイル一覧に戻る</a></header>
 {% if item.open_in_excel %}<div class="notice">このファイルは、今Excelで開かれているようです。同時に保存すると、片方の変更が消えることがあります。</div>{% endif %}
-<div class="toolbar"><label>シート <select id="sheet"></select></label><button id="save" type="button">保存</button>
-<span class="muted">変えたセルだけを書き換えます。グラフや画像は画面に出ませんが、ファイルには残ります。</span></div>
-<div id="formula-bar"><span id="cell-address">A1</span><span id="cell-kind">値</span><input id="formula-input" aria-label="セルの値または数式" autocomplete="off" spellcheck="false" placeholder="値、または =SUM(A1:A5) のような数式"></div>
+<div class="toolbar" id="tools">
+<button id="save" class="main" type="button" title="保存 (Ctrl+S)">保存</button>
+<button type="button" data-command="undo" title="元に戻す (Ctrl+Z)" aria-label="元に戻す">↶</button><button type="button" data-command="redo" title="やり直す (Ctrl+Y)" aria-label="やり直す">↷</button><i></i>
+<select id="font-size" title="文字の大きさ" aria-label="文字の大きさ">{% for size in font_sizes %}<option>{{ size }}</option>{% endfor %}</select>
+<button type="button" data-toggle="bold" title="太字 (Ctrl+B)" aria-label="太字"><b>B</b></button><button type="button" data-toggle="italic" title="斜体 (Ctrl+I)" aria-label="斜体"><em>I</em></button><button type="button" data-toggle="underline" title="下線 (Ctrl+U)" aria-label="下線"><u>U</u></button><button type="button" data-toggle="strike" title="取り消し線" aria-label="取り消し線"><s>S</s></button>
+<details data-colors="color"><summary class="color">文字色</summary><div class="choices"></div></details>
+<details data-colors="fill"><summary class="color">塗りつぶし</summary><div class="choices"></div></details>
+<details><summary>罫線</summary><div class="choices list"><button type="button" data-border="all">格子</button><button type="button" data-border="outer">外枠</button><button type="button" data-border="thick">太い外枠</button><button type="button" data-border="top">上だけ</button><button type="button" data-border="bottom">下だけ</button><button type="button" data-border="none">罫線なし</button></div></details><i></i>
+<button type="button" data-align="left" title="左に揃える">左</button><button type="button" data-align="center" title="中央に揃える">中央</button><button type="button" data-align="right" title="右に揃える">右</button>
+<button type="button" data-toggle="wrap" title="長い文章を、セルの中で折り返す">折り返し</button><button type="button" data-command="merge" title="選んだセルを結合。結合済みなら解除">結合</button><i></i>
+<select id="number-format" title="表示形式" aria-label="表示形式"><option value="">その他の形式</option><option value="General">標準</option><option value="#,##0">1,234</option><option value="&quot;¥&quot;#,##0">¥1,234</option><option value="0%">パーセント</option><option value="yyyy/m/d">2026/1/31</option><option value="yyyy&quot;年&quot;m&quot;月&quot;d&quot;日&quot;">2026年1月31日</option><option value="h:mm">時刻</option><option value="@">文字列</option></select>
+<button type="button" data-command="less" title="小数点以下の桁を減らす">.0←</button><button type="button" data-command="more" title="小数点以下の桁を増やす">.00→</button><i></i>
+<button type="button" data-command="sum" title="上か左に続く数字を合計 (Alt+=)">Σ 合計</button><button type="button" data-command="up" title="選んだ範囲を、小さい順に並べ替え">昇順</button><button type="button" data-command="down" title="選んだ範囲を、大きい順に並べ替え">降順</button><button type="button" data-command="find" title="検索と置換 (Ctrl+F)">検索</button>
+</div>
+<div id="find-bar" class="toolbar" hidden><input id="find-text" placeholder="検索する文字" aria-label="検索する文字"><button id="find-prev" type="button">前へ</button><button id="find-next" type="button">次へ</button><i></i><input id="replace-text" placeholder="置き換える文字" aria-label="置き換える文字"><button id="replace-one" type="button">置換</button><button id="replace-all" type="button">すべて置換</button><button id="find-close" type="button" aria-label="検索を閉じる">✕</button></div>
+<div id="formula-bar"><span id="cell-address">A1</span><span id="cell-kind">値</span><textarea id="formula-input" rows="1" aria-label="セルの値または数式" autocomplete="off" spellcheck="false" placeholder="値、または =SUM(A1:A5) のような数式"></textarea></div>
 <div id="hint" aria-live="polite"></div>
 <div id="truncated" class="notice" hidden>大きなシートのため、1000行・100列までを表示しています。表示していない部分も、保存時に残ります。</div>
 <div id="grid-wrap"><p style="padding:0 20px">Excelを読み込んでいます…</p></div>
-<div id="status" role="status"></div>
+<div id="tabs" role="tablist" aria-label="シート"></div>
+<div id="foot"><span id="status" role="status"></span><span id="totals"></span></div>
 {{ editor_config|json_script:"editorConfig" }}
-<script src="{% static 'nas/js/formula.js' %}?v=2"></script>
-<script src="{% static 'nas/js/excel_editor.js' %}?v=2"></script>
+<script src="{% static 'nas/js/formula.js' %}?v=3"></script>
+<script src="{% static 'nas/js/excel_editor.js' %}?v=3"></script>
 </body></html>

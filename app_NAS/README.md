@@ -42,7 +42,9 @@ SheetJS (CDN) reads the values, `static/nas/js/formula.js` calculates formulas, 
 
 - About 160 functions are supported. New formulas that use an unsupported function are refused; unsupported formulas already in a file are kept with the value Excel last saved.
 - Saving keeps formatting, charts, images, conditional formatting and everything else in the file. Charts, images and conditional formatting are not drawn on the screen.
-- The screen cannot change colours or borders, insert rows, or edit array formulas and table headers. Use Excel for those.
+- Column widths and row heights are changed by dragging the edges of the headers (double-click to fit). Sheets are tabs at the bottom, where empty sheets can be added.
+- The toolbar covers undo/redo, fonts, colours, borders, alignment, merging, number formats, sums, sorting, and find/replace. Ranges can be copied, pasted and filled by dragging; formulas are shifted like in Excel.
+- The screen cannot insert or delete rows and columns, rename or delete sheets, sort ranges containing formulas, or edit array formulas and table headers. Use Excel for those.
 - If the file was saved elsewhere after it was opened, the editor asks, then writes only its own changed cells into the newer file. There is no real-time co-editing.
 
 Formula tests need Node.js:

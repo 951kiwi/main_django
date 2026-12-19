@@ -109,3 +109,10 @@ test("日本語の書式を引用符付きに直す", () => {
     ["ggge年m月", 46375, '"令和""8""年"m"月"'], ["gee.m.d", 43585, '"H""31".m.d'], ["General", 1, "General"], ["0.0e+0", 1, "0.0e+0"], ['[$-411]ge.m.d;@', 46375, '[$-411]"R""8".m.d;@'],
   ]) assert.equal(F.japaneseFormat(format, value), want, format);
 });
+test("写した数式は $ のない番地だけがずれる", () => {
+  for (const [source, rows, cols, want] of [
+    ["A1+$B1+C$1+$D$1", 2, 1, "B3+$B3+D$1+$D$1"], ["SUM(A1:B2)", 1, 0, "SUM(A2:B3)"], ['LOG10(A1)&"A1"', 1, 0, 'LOG10(A2)&"A1"'],
+    ["'A1 表'!B2+売上!C3+A1!B2", 1, 1, "'A1 表'!C3+売上!D4+A1!C3"], ["SUM(A:B)+SUM($A:C)+SUM(1:$2)", 1, 1, "SUM(B:C)+SUM($A:D)+SUM(2:$2)"],
+    ["A1+B2", -1, 0, "#REF!+B1"], ["XFD1", 0, 1, "#REF!"], ["_xlfn.XLOOKUP(A1,B1:B9,1.5)", 0, 1, "_xlfn.XLOOKUP(B1,C1:C9,1.5)"],
+  ]) assert.equal(F.shift(source, rows, cols), want, source);
+});

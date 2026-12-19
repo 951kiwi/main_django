@@ -6,6 +6,7 @@ Here only the bytes of the edited cells are replaced; everything else is copied
 through unchanged.
 """
 import colorsys
+import json
 import posixpath
 import re
 import tempfile
@@ -110,6 +111,22 @@ def _set_attribute(tag, name, value):
     if re.search(pattern, tag):
         return re.sub(pattern, lambda match: new, tag, count=1)
     return re.sub(rb"\s*(/?)>$", lambda match: new + match[1] + b">", tag)
+
+
+def _remove_attribute(tag, name):
+    return re.sub(rb"\s" + name.encode() + rb"\s*=\s*(?:\"[^\"]*\"|'[^']*')", b"", tag)
+
+
+def _children(xml):
+    """The outer element of a fragment and its direct children."""
+    nodes = _nodes(xml)
+    return nodes[0], [node for node in nodes if node.parent is nodes[0]]
+
+
+def _wrap(xml, root, body):
+    """The fragment with everything inside its outer element replaced."""
+    tag = re.sub(rb"\s*/?>$", b"", xml[:root.tag_end])
+    return tag + b">" + body + f"</{root.name}>".encode() if body else tag + b"/>"
 
 
 # ---- セル番地 --------------------------------------------------------------
@@ -220,7 +237,8 @@ class _Sheet:
         self.row_starts = []  # すべての行の (番号, 開始位置)
         self.rows = {}
         self.columns = []  # (最小列, 最大列, 書式番号)
-        self.sheet_data = self.dimension = None
+        self.children = {}  # ワークシート直下の要素
+        self.col_attrs, self.merges = [], []
         self.shared = {}  # 共有数式の番号 -> [(行, 列)]、先頭が定義元
         path, state = [], {"row": 0, "column": 0, "current": None, "cell": None, "formula": None}
 
@@ -250,13 +268,14 @@ class _Sheet:
                     row = _Row()
                     row.node, row.cells = _Node(data, parser.CurrentByteIndex, name, attrs), []
                     self.rows[state["row"]] = state["current"] = row
+            elif local == "mergeCell" and parent == "mergeCells":
+                self.merges.append(attrs["ref"])
             elif local == "col" and parent == "cols":
+                self.col_attrs.append(dict(attrs))
                 if "style" in attrs:
                     self.columns.append((int(attrs["min"]), int(attrs["max"]), attrs["style"]))
-            elif local == "sheetData" and len(path) == 2:
-                self.sheet_data = _Node(data, parser.CurrentByteIndex, name, attrs)
-            elif local == "dimension" and len(path) == 2:
-                self.dimension = _Node(data, parser.CurrentByteIndex, name, attrs)
+            elif len(path) == 2:
+                state["child"] = self.children[local] = _Node(data, parser.CurrentByteIndex, name, attrs)
 
         def end(parser, name):
             local = path.pop()
@@ -273,10 +292,11 @@ class _Sheet:
                 if state["current"] is not None:
                     state["current"].node.close(data, parser.CurrentByteIndex)
                     state["current"] = None
-            elif local == "sheetData" and len(path) == 1:
-                self.sheet_data.close(data, parser.CurrentByteIndex)
+            elif len(path) == 1:
+                state["child"].close(data, parser.CurrentByteIndex)
 
         _parse(data, start, end)
+        self.sheet_data, self.dimension = self.children.get("sheetData"), self.children.get("dimension")
         if self.sheet_data is None:
             raise XlsxError("Excelファイルの中身を読み取れませんでした。")
 
@@ -328,6 +348,138 @@ def _formula_xml(source, prefix):
     return f"<{prefix}f>{_text(source, 8192)}</{prefix}f>"
 
 
+def _insertions(sheet, cells):
+    """Changes that add cells ({(row, column): xml}) which are not in the file yet."""
+    data, prefix = sheet.data, sheet.sheet_data.prefix
+    changes, rows = [], {}
+    for (row, column), xml in sorted(cells.items()):
+        target = sheet.rows.get(row)
+        if target and not target.node.empty:
+            after = next((other for other in target.cells if other.column > column), None)
+            place = after.node.start if after else target.node.body_end(data)
+            changes.append((place, place, xml))
+        else:
+            rows.setdefault(row, []).append(xml)
+    # セルが増えた行は、列の範囲の目印 (spans) を外す
+    for row in {row for row, _ in cells} & set(sheet.rows):
+        node = sheet.rows[row].node
+        tag = _remove_attribute(data[node.start:node.tag_end], "spans")
+        if node.empty:
+            changes.append((node.start, node.end, re.sub(rb"\s*/>$", b">", tag) + b"".join(rows.pop(row)) + f"</{node.name}>".encode()))
+        else:
+            changes.append((node.start, node.tag_end, tag))
+    changes += _new_rows(sheet, {row: f'<{prefix}row r="{row}">'.encode() + b"".join(xml) + f"</{prefix}row>".encode() for row, xml in rows.items()})
+    if sheet.dimension is not None and cells:
+        try:
+            r1, c1, r2, c2 = _area(sheet.dimension.attrs.get("ref", "A1"))
+        except XlsxError:
+            r1, c1, r2, c2 = 1, 1, 1, 1
+        numbers, columns = [row for row, _ in cells], [column for _, column in cells]
+        r1, c1, r2, c2 = min(r1, *numbers), min(c1, *columns), max(r2, *numbers), max(c2, *columns)
+        tag = data[sheet.dimension.start:sheet.dimension.tag_end]
+        ref = f"{_column_name(c1)}{r1}:{_column_name(c2)}{r2}"
+        changes.append((sheet.dimension.start, sheet.dimension.tag_end, _set_attribute(tag, "ref", ref)))
+    return changes
+
+
+def _new_rows(sheet, rows):
+    """Changes that add whole rows ({row: xml}) in the right place."""
+    if not rows:
+        return []
+    holder = sheet.sheet_data
+    if holder.empty:
+        body = b"".join(rows[row] for row in sorted(rows))
+        return [(holder.start, holder.end, f"<{holder.name}>".encode() + body + f"</{holder.name}>".encode())]
+    changes, starts, index = [], sorted(sheet.row_starts), 0
+    for row in sorted(rows):
+        while index < len(starts) and starts[index][0] < row:
+            index += 1
+        place = starts[index][1] if index < len(starts) else holder.body_end(sheet.data)
+        changes.append((place, place, rows[row]))
+    return changes
+
+
+def _number(value, high):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= high:
+        raise XlsxError("幅・高さ・文字の大きさを保存できませんでした。")
+    return round(value, 4)
+
+
+def _restyle(data, looks, styles):
+    """looks: [{refs, look}]. Changes how cells look without touching their contents."""
+    wanted = {_position(ref): group["look"] for group in looks for ref in group["refs"]}
+    sheet = _Sheet(data, {row for row, _ in wanted})
+    prefix, changes, new = sheet.sheet_data.prefix, [], {}
+    for (row, column), look in wanted.items():
+        cell, style = sheet.cell(row, column), styles.with_look(sheet.style(row, column), look)
+        if cell:
+            tag = data[cell.node.start:cell.node.tag_end]
+            changes.append((cell.node.start, cell.node.tag_end, _set_attribute(tag, "s", style)))
+        else:
+            new[row, column] = f'<{prefix}c r="{_column_name(column)}{row}" s={quoteattr(style)}/>'.encode()
+    return _splice(data, changes + _insertions(sheet, new))
+
+
+def _set_row_heights(data, heights):
+    heights = {_position(f"A{row}")[0]: _number(height, 409.5) for row, height in heights.items()}
+    sheet = _Sheet(data, set(heights))
+    prefix, changes, new = sheet.sheet_data.prefix, [], {}
+    for row, height in heights.items():
+        if row in sheet.rows:
+            node = sheet.rows[row].node
+            tag = _set_attribute(_set_attribute(data[node.start:node.tag_end], "ht", height), "customHeight", 1)
+            changes.append((node.start, node.tag_end, tag))
+        else:
+            new[row] = f'<{prefix}row r="{row}" ht="{height}" customHeight="1"/>'.encode()
+    return _splice(data, changes + _new_rows(sheet, new))
+
+
+def _set_column_widths(data, widths):
+    sheet = _Sheet(data, set())
+    columns = [(int(attrs["min"]), int(attrs["max"]), attrs) for attrs in sheet.col_attrs]
+    for column, width in widths.items():
+        column, width = _position(f"{column}1")[1], _number(width, 255)
+        found, rest = {}, []
+        for low, high, attrs in columns:
+            if not low <= column <= high:
+                rest.append((low, high, attrs))
+                continue
+            found = attrs  # まとめて指定された列は、前後に分ける
+            rest += [part for part in ((low, column - 1, attrs), (column + 1, high, attrs)) if part[0] <= part[1]]
+        columns = rest + [(column, column, {**found, "width": str(width), "customWidth": "1"})]
+    prefix = sheet.sheet_data.prefix
+    xml = f"<{prefix}cols>" + "".join(
+        f"<{prefix}col" + "".join(f" {name}={quoteattr(value)}" for name, value in {**attrs, "min": str(low), "max": str(high)}.items()) + "/>"
+        for low, high, attrs in sorted(columns, key=lambda item: item[0])) + f"</{prefix}cols>"
+    old = sheet.children.get("cols")
+    start, end = (old.start, old.end) if old else (sheet.sheet_data.start, sheet.sheet_data.start)
+    return _splice(data, [(start, end, xml.encode())])
+
+
+# mergeCells より前に置くと決まっている要素
+_BEFORE_MERGES = ("sheetData", "sheetCalcPr", "sheetProtection", "protectedRanges", "scenarios", "autoFilter", "sortState", "dataConsolidate", "customSheetViews")
+
+
+def _set_merges(data, added, removed, tables):
+    sheet = _Sheet(data, set())
+    overlap = lambda a, b: a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
+    merges = [ref for ref in sheet.merges if ref not in set(removed)]
+    for ref in added:
+        area = _area(ref)
+        if area[:2] == area[2:] or any(overlap(area, _area(other)) for other in merges):
+            raise XlsxError(f"{ref} は、ほかの結合セルと重なるため結合できません。")
+        if any(overlap(area, table) for table in tables):
+            raise XlsxError(f"{ref} は、テーブルの中のため結合できません。")
+        merges.append(ref)
+    prefix = sheet.sheet_data.prefix
+    xml = f'<{prefix}mergeCells count="{len(merges)}">' + "".join(f"<{prefix}mergeCell ref={quoteattr(ref)}/>" for ref in merges) + f"</{prefix}mergeCells>" if merges else ""
+    old = sheet.children.get("mergeCells")
+    if old:
+        return _splice(data, [(old.start, old.end, xml.encode())])
+    place = max(sheet.children[name].end for name in _BEFORE_MERGES if name in sheet.children)
+    return _splice(data, [(place, place, xml.encode())])
+
+
 def _edit_sheet(data, edits, formulas, styles, header_areas):
     """
     edits: cells changed on the screen. formulas: every other formula cell, with its new result.
@@ -352,7 +504,7 @@ def _edit_sheet(data, edits, formulas, styles, header_areas):
             raise XlsxError("共有された数式を書き換えられませんでした。Excelで変更してください。")
 
     prefix = sheet.sheet_data.prefix
-    changes, new_rows = [], {}
+    changes, new = [], {}
     for (row, column), change in sorted(edits.items()):
         cell, style = sheet.cell(row, column), sheet.style(row, column)
         if change.get("z"):
@@ -367,16 +519,8 @@ def _edit_sheet(data, edits, formulas, styles, header_areas):
         xml = xml.encode()
         if cell:
             changes.append((cell.node.start, cell.node.end, xml))
-        elif xml and row in sheet.rows:
-            target = sheet.rows[row]
-            if target.node.empty:
-                new_rows.setdefault(row, []).append(xml)
-            else:
-                after = next((other for other in target.cells if other.column > column), None)
-                place = after.node.start if after else target.node.body_end(data)
-                changes.append((place, place, xml))
         elif xml:
-            new_rows.setdefault(row, []).append(xml)
+            new[row, column] = xml
 
     for position, change in results.items():
         cell = sheet.cell(*position)
@@ -396,84 +540,162 @@ def _edit_sheet(data, edits, formulas, styles, header_areas):
         tag = f"<{prefix}c" + "".join(f" {name}={quoteattr(text)}" for name, text in attributes.items()) + ">"
         changes.append((cell.node.start, cell.node.end, tag.encode() + formula + f"{value}</{prefix}c>".encode()))
 
-    # 行の追加と、セルが増えた行の目印 (spans) の取り消し
-    for row, cells in sorted(new_rows.items()):
-        existing = sheet.rows.get(row)
-        if existing:
-            tag = data[existing.node.start:existing.node.end]
-            tag = re.sub(rb"\sspans\s*=\s*(?:\"[^\"]*\"|'[^']*')", b"", tag)
-            tag = re.sub(rb"\s*/>$", b">", tag)
-            changes.append((existing.node.start, existing.node.end, tag + b"".join(cells) + f"</{prefix}row>".encode()))
-            continue
-        xml = f'<{prefix}row r="{row}">'.encode() + b"".join(cells) + f"</{prefix}row>".encode()
-        place = next((start for number, start in sheet.row_starts if number > row), None)
-        if place is None and not sheet.sheet_data.empty:
-            place = sheet.sheet_data.body_end(data)
-        if place is not None:
-            changes.append((place, place, xml))
-        else:
-            new_rows[row] = xml
-    if sheet.sheet_data.empty and new_rows:
-        body = b"".join(new_rows[row] for row in sorted(new_rows))
-        changes.append((sheet.sheet_data.start, sheet.sheet_data.end, f"<{prefix}sheetData>".encode() + body + f"</{prefix}sheetData>".encode()))
-    for row in {row for row, _ in edits} & set(sheet.rows):
-        node = sheet.rows[row].node
-        if not node.empty and "spans" in node.attrs:
-            tag = data[node.start:node.tag_end]
-            changes.append((node.start, node.tag_end, re.sub(rb"\sspans\s*=\s*(?:\"[^\"]*\"|'[^']*')", b"", tag)))
+    return _splice(data, changes + _insertions(sheet, new))
 
-    if sheet.dimension is not None and edits:
-        try:
-            r1, c1, r2, c2 = _area(sheet.dimension.attrs.get("ref", "A1"))
-        except XlsxError:
-            r1, c1, r2, c2 = 1, 1, 1, 1
-        rows, columns = [row for row, _ in edits], [column for _, column in edits]
-        r1, c1, r2, c2 = min(r1, *rows), min(c1, *columns), max(r2, *rows), max(c2, *columns)
-        tag = data[sheet.dimension.start:sheet.dimension.tag_end]
-        ref = f"{_column_name(c1)}{r1}:{_column_name(c2)}{r2}"
-        changes.append((sheet.dimension.start, sheet.dimension.tag_end, _set_attribute(tag, "ref", ref)))
-    return _splice(data, changes)
+
+_LINES = {"1px solid": "thin", "1px dotted": "dotted", "1px dashed": "dashed", "2px solid": "medium", "2px dashed": "mediumDashed", "3px solid": "thick", "3px double": "double"}
 
 
 class _Styles:
-    """Adds number formats (dates, percentages) while keeping the colours of the cell."""
-    BUILT_IN = {"0%": 9, "0.00%": 10, "m/d/yy": 14}
+    """Adds the styles that edited cells need. A cell keeps whatever its change does not mention."""
+    BUILT_IN = {"General": 0, "0": 1, "0.00": 2, "#,##0": 3, "#,##0.00": 4, "0%": 9, "0.00%": 10, "m/d/yy": 14, "@": 49}
+    TABLES = {"fonts": "font", "fills": "fill", "borders": "border", "cellXfs": "xf"}
+    FONT_ORDER = "b i strike condense extend outline shadow u vertAlign sz color name family charset scheme".split()
+    SIDES = ("left", "right", "top", "bottom")
 
     def __init__(self, data):
-        self.data, self.added, self.formats, self.known = data, [], [], {}
+        self.data, self.formats, self.known = data, [], {}
         nodes = _nodes(data) if data else []
-        named = lambda name: [node for node in nodes if _local(node.name) == name]
         self.root = nodes[0] if nodes else None
-        self.table = next(iter(named("cellXfs")), None)
-        self.xfs = [node for node in named("xf") if node.parent is self.table]
-        self.num_fmts = next((node for node in named("numFmts") if node.parent is self.root), None)
-        self.codes = {node.attrs.get("formatCode"): int(node.attrs["numFmtId"]) for node in named("numFmt") if node.parent is self.num_fmts}
+        top = {_local(node.name): node for node in nodes if node.parent is self.root and node is not self.root}
+        self.tables = {name: top[name] for name in self.TABLES if name in top}
+        self.items = {name: [] for name in self.TABLES}
+        for node in nodes:
+            name = next((name for name, table in self.tables.items() if node.parent is table), None)
+            if name and _local(node.name) == self.TABLES[name]:
+                self.items[name].append(data[node.start:node.end])
+        self.original = {name: len(items) for name, items in self.items.items()}
+        self.num_fmts = top.get("numFmts")
+        self.codes = {node.attrs.get("formatCode"): int(node.attrs["numFmtId"]) for node in nodes if self.num_fmts and node.parent is self.num_fmts}
+
+    @property
+    def changed(self):
+        return any(len(items) > self.original[name] for name, items in self.items.items())
+
+    def _add(self, name, xml):
+        items = self.items[name]
+        if xml not in items:
+            items.append(xml)
+        return items.index(xml)
 
     def with_format(self, style, code):
-        if not isinstance(code, str) or len(code) > 255 or _ILLEGAL.search(code):
-            raise XlsxError("表示形式を保存できませんでした。")
-        if not self.table or int(style) >= len(self.xfs):
+        if "cellXfs" not in self.tables or int(style) >= len(self.items["cellXfs"]):
             return style
-        if (style, code) not in self.known:
-            number = self.BUILT_IN.get(code) or self.codes.get(code)
-            if number is None:
-                number = max([163, *self.codes.values()]) + 1
-                self.codes[code] = number
-                self.formats.append((number, code))
-            base = self.xfs[int(style)]
-            tag = _set_attribute(_set_attribute(self.data[base.start:base.tag_end], "numFmtId", number), "applyNumberFormat", 1)
-            self.added.append(tag + self.data[base.tag_end:base.end])
-            self.known[style, code] = str(len(self.xfs) + len(self.added) - 1)
-        return self.known[style, code]
+        return self.with_look(style, {"z": code})
+
+    def with_look(self, style, look):
+        key = style, json.dumps(look, sort_keys=True)
+        if key in self.known:
+            return self.known[key]
+        if "cellXfs" not in self.tables or int(style) >= len(self.items["cellXfs"]):
+            raise XlsxError("このファイルでは書式を変更できません。")
+        xf = self.items["cellXfs"][int(style)]
+        attrs = _nodes(xf)[0].attrs
+        new = {}
+        if look.keys() & {"bold", "italic", "underline", "strike", "color", "size"}:
+            new["fontId"] = self._add("fonts", self._font(self.items["fonts"][int(attrs.get("fontId", 0))], look))
+        if "fill" in look:
+            new["fillId"] = self._add("fills", self._fill(look["fill"])) if look["fill"] else 0
+        if look.keys() & set(self.SIDES):
+            new["borderId"] = self._add("borders", self._border(self.items["borders"][int(attrs.get("borderId", 0))], look))
+        if "z" in look:
+            new["numFmtId"] = self._number_format(look["z"])
+        root, _ = _children(xf)
+        tag = xf[:root.tag_end]
+        for name, value in new.items():
+            apply = {"fontId": "applyFont", "fillId": "applyFill", "borderId": "applyBorder", "numFmtId": "applyNumberFormat"}[name]
+            tag = _set_attribute(_set_attribute(tag, name, value), apply, 1)
+        xf = tag + xf[root.tag_end:]
+        if look.keys() & {"align", "valign", "wrap"}:
+            xf = self._alignment(xf, look)
+        self.known[key] = str(self._add("cellXfs", xf))
+        return self.known[key]
+
+    def _number_format(self, code):
+        if not isinstance(code, str) or not code or len(code) > 255 or _ILLEGAL.search(code):
+            raise XlsxError("表示形式を保存できませんでした。")
+        number = self.BUILT_IN.get(code, self.codes.get(code))
+        if number is None:
+            number = max([163, *self.codes.values()]) + 1
+            self.codes[code] = number
+            self.formats.append((number, code))
+        return number
+
+    @staticmethod
+    def _color(value):
+        if not isinstance(value, str) or not re.fullmatch("#[0-9A-Fa-f]{6}", value):
+            raise XlsxError("色を保存できませんでした。")
+        return "FF" + value[1:].upper()
+
+    def _font(self, font, look):
+        root, children = _children(font)
+        prefix = root.prefix
+        parts = {_local(node.name): font[node.start:node.end] for node in children}
+        for key, name in (("bold", "b"), ("italic", "i"), ("underline", "u"), ("strike", "strike")):
+            if key in look:
+                parts.pop(name, None)
+                if look[key]:
+                    parts[name] = f"<{prefix}{name}/>".encode()
+        if "color" in look:
+            parts.pop("color", None)
+            if look["color"]:
+                parts["color"] = f'<{prefix}color rgb="{self._color(look["color"])}"/>'.encode()
+        if "size" in look:
+            parts["sz"] = f'<{prefix}sz val="{_number(look["size"], 409)}"/>'.encode()
+        order = lambda name: self.FONT_ORDER.index(name) if name in self.FONT_ORDER else len(self.FONT_ORDER)
+        return _wrap(font, root, b"".join(parts[name] for name in sorted(parts, key=order)))
+
+    def _fill(self, color):
+        prefix = self.tables["fills"].prefix
+        return (f'<{prefix}fill><{prefix}patternFill patternType="solid"><{prefix}fgColor rgb="{self._color(color)}"/>'
+                f'<{prefix}bgColor indexed="64"/></{prefix}patternFill></{prefix}fill>').encode()
+
+    def _border(self, border, look):
+        root, children = _children(border)
+        prefix = root.prefix
+        parts = {_local(node.name): border[node.start:node.end] for node in children}
+        for side in self.SIDES:
+            if side in look:
+                parts[side] = f"<{prefix}{side}/>".encode()
+                if look[side]:
+                    line, _, color = look[side].rpartition(" ")
+                    if line not in _LINES:
+                        raise XlsxError("罫線を保存できませんでした。")
+                    parts[side] = f'<{prefix}{side} style="{_LINES[line]}"><{prefix}color rgb="{self._color(color)}"/></{prefix}{side}>'.encode()
+        order = [*self.SIDES, "diagonal", "vertical", "horizontal"]
+        return _wrap(border, root, b"".join(parts[name] for name in order if name in parts))
+
+    def _alignment(self, xf, look):
+        root, children = _children(xf)
+        old = next((node for node in children if _local(node.name) == "alignment"), None)
+        tag = xf[old.start:old.tag_end] if old else f"<{root.prefix}alignment/>".encode()
+        choices = (
+            ("align", "horizontal", {"left": "left", "center": "center", "right": "right"}),
+            ("valign", "vertical", {"top": "top", "middle": "center"}),
+            ("wrap", "wrapText", {True: "1"}),
+        )
+        for key, name, values in choices:
+            if key in look:
+                tag = _remove_attribute(tag, name)
+                if look[key]:
+                    if look[key] not in values:
+                        raise XlsxError("配置を保存できませんでした。")
+                    tag = _set_attribute(tag, name, values[look[key]])
+        tag = re.sub(rb"\s*/?>$", b"/>", tag)
+        rest = b"".join(xf[node.start:node.end] for node in children if node is not old)
+        outer = _set_attribute(xf[:root.tag_end], "applyAlignment", 1)
+        return re.sub(rb"\s*/?>$", b">", outer) + tag + rest + f"</{root.name}>".encode()
 
     def result(self):
-        if not self.added:
-            return self.data
-        tag = _set_attribute(self.data[self.table.start:self.table.tag_end], "count", len(self.xfs) + len(self.added))
-        place = self.table.body_end(self.data)
-        changes = [(self.table.start, self.table.tag_end, tag), (place, place, b"".join(self.added))]
+        changes = []
+        for name, table in self.tables.items():
+            added = self.items[name][self.original[name]:]
+            if added:
+                body = self.data[table.tag_end:table.body_end(self.data)] if not table.empty else b""
+                tag = _set_attribute(self.data[table.start:table.tag_end], "count", len(self.items[name]))
+                changes.append((table.start, table.end, re.sub(rb"\s*/?>$", b">", tag) + body + b"".join(added) + f"</{table.name}>".encode()))
         if self.formats:
-            prefix = self.table.prefix
+            prefix = self.root.prefix
             xml = "".join(f"<{prefix}numFmt numFmtId=\"{number}\" formatCode={quoteattr(code)}/>" for number, code in self.formats)
             if self.num_fmts and not self.num_fmts.empty:
                 tag = self.data[self.num_fmts.start:self.num_fmts.tag_end]
@@ -503,12 +725,61 @@ def _without_calc_chain(data, element):
     return re.sub(pattern, b"", data)
 
 
+_SHEET_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+
+
+def _check_sheet_name(name, used):
+    if (not name.strip() or len(name.encode("utf-16-le", "replace")) > 62 or re.search(r"[\[\]:*?/\\]", name) or _ILLEGAL.search(name)
+            or name[0] == "'" or name[-1] == "'" or name.casefold() == "history"):
+        raise XlsxError("シート名は31文字までで、[ ] : * ? / \\ は使えません。")
+    if name.casefold() in used:
+        raise XlsxError(f"シート「{name}」はすでにあります。")
+
+
+def _add_sheet(package, current, name):
+    """Append an empty worksheet. Returns ({part: bytes} to write, name of the new part)."""
+    workbook = package.workbook
+    folder, file = posixpath.split(workbook)
+    rels = posixpath.join(folder, "_rels", file + ".rels")
+    book, links, types = current(workbook), current(rels), current("[Content_Types].xml")
+    nodes = _nodes(book)
+    sheets = [node for node in nodes if _local(node.name) == "sheet"]
+    _check_sheet_name(name, {node.attrs.get("name", "").casefold() for node in sheets})
+    type_nodes, relations = _nodes(types), _nodes(links)
+    used = {entry.lower() for entry in package.names} | {node.attrs.get("PartName", "").lstrip("/").lower() for node in type_nodes}
+    number = next(i for i in range(1, 100000) if posixpath.join(folder, f"worksheets/sheet{i}.xml").lower() not in used)
+    part = posixpath.join(folder, f"worksheets/sheet{number}.xml")
+    ids = {node.attrs.get("Id") for node in relations}
+    relation = next(f"rIdNas{i}" for i in range(1, 100000) if f"rIdNas{i}" not in ids)
+    kind = next(node.attrs["Type"] for node in relations if node.attrs.get("Type", "").endswith("/worksheet"))
+    id_name = next(key for key in sheets[-1].attrs if _local(key) == "id" and ":" in key)
+    sheet_id = max(int(node.attrs.get("sheetId", 0)) for node in sheets) + 1
+    root = nodes[0]
+    namespace = root.attrs["xmlns:" + root.prefix[:-1] if root.prefix else "xmlns"]
+
+    def append(data, root, xml):
+        place = root.body_end(data)
+        return _splice(data, [(place, place, xml.encode())])
+
+    return {
+        workbook: _splice(book, [(sheets[-1].end, sheets[-1].end, f'<{sheets[-1].name} name={quoteattr(name)} sheetId="{sheet_id}" {id_name}="{relation}"/>'.encode())]),
+        rels: append(links, relations[0], f'<{relations[0].prefix}Relationship Id="{relation}" Type="{kind}" Target="worksheets/sheet{number}.xml"/>'),
+        "[Content_Types].xml": append(types, type_nodes[0], f'<{type_nodes[0].prefix}Override PartName="/{part}" ContentType="{_SHEET_TYPE}"/>'),
+        part: f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="{namespace}"><sheetData/></worksheet>'.encode(),
+    }, part
+
+
 def apply_edits(path, sheets):
     """
     Return a temporary file holding the workbook with the changes applied.
 
-    sheets: {sheet name: {"edits": [...], "formulas": [...]}}. An edit is {ref, f, t, v, z};
-    without f and v the cell is cleared. A formula is {ref, f, t, v} or {ref, f, keep}.
+    sheets: {sheet name: {...}} with any of
+      new: True to add the sheet
+      edits: [{ref, f, t, v, z}]; without f and v the cell is cleared
+      formulas: [{ref, f, t, v} or {ref, f, keep}], new results of the other formulas
+      looks: [{refs, look}], see _Styles.with_look; None removes a setting
+      rows: {row number: height in points}, cols: {column letters: width in characters}
+      merge, unmerge: [area]
     """
     if not isinstance(sheets, dict):
         raise XlsxError("保存する内容を読み取れませんでした。")
@@ -517,29 +788,48 @@ def apply_edits(path, sheets):
         style_parts = [name for name in package.related(workbook, "styles") if name in package.names]
         styles = _Styles(package.read(style_parts[0]) if style_parts else b"")
         replaced = {}
+        current = lambda name: replaced[name] if name in replaced else package.read(name)
+        calculated = False
         for name, change in sheets.items():
+            if change.get("new"):
+                written, parts[name] = _add_sheet(package, current, name)
+                replaced.update(written)
             edits, formulas = change.get("edits", []), change.get("formulas", [])
-            if not edits and not formulas:
-                continue
+            merge, unmerge = change.get("merge", []), change.get("unmerge", [])
             if name not in parts:
                 raise XlsxError(f"シート「{name}」が見つかりません。")
-            headers = []
-            for table in package.related(parts[name], "table") if edits else ():
-                attrs = _nodes(package.read(table))[0].attrs
-                if attrs.get("headerRowCount", "1") != "0":
-                    r1, c1, _, c2 = _area(attrs["ref"])
-                    headers.append((r1, c1, r1, c2))
-            replaced[parts[name]] = _edit_sheet(package.read(parts[name]), edits, formulas, styles, headers)
-        if styles.added:
+            part = parts[name]
+            data = current(part)
+            tables = [_nodes(package.read(table))[0].attrs for table in package.related(part, "table")] if edits or merge else []
+            if merge or unmerge:
+                data = _set_merges(data, merge, unmerge, [_area(attrs["ref"]) for attrs in tables])
+            if change.get("looks"):
+                data = _restyle(data, change["looks"], styles)
+            if edits or formulas:
+                calculated = True
+                headers = []
+                for attrs in tables:
+                    if attrs.get("headerRowCount", "1") != "0":
+                        r1, c1, _, c2 = _area(attrs["ref"])
+                        headers.append((r1, c1, r1, c2))
+                data = _edit_sheet(data, edits, formulas, styles, headers)
+            if change.get("rows"):
+                data = _set_row_heights(data, change["rows"])
+            if change.get("cols"):
+                data = _set_column_widths(data, change["cols"])
+            replaced[part] = data
+        if styles.changed:
             replaced[style_parts[0]] = styles.result()
-        replaced[workbook] = _recalculate_on_open(package.read(workbook))
-        # 計算順の控えは、数式が変わると食い違って Excel が修復を求めるため外す（Excel が作り直す）
-        dropped = {name for name in package.related(workbook, "calcChain")}
-        folder, name = posixpath.split(workbook)
-        rels = posixpath.join(folder, "_rels", name + ".rels")
+        dropped = set()
+        if calculated:
+            replaced[workbook] = _recalculate_on_open(current(workbook))
+            # 計算順の控えは、数式が変わると食い違って Excel が修復を求めるため外す（Excel が作り直す）
+            dropped = set(package.related(workbook, "calcChain"))
         if dropped:
-            replaced[rels] = _without_calc_chain(package.read(rels), rb"Relationship")
-            replaced["[Content_Types].xml"] = _without_calc_chain(package.read("[Content_Types].xml"), rb"Override")
+            folder, name = posixpath.split(workbook)
+            rels = posixpath.join(folder, "_rels", name + ".rels")
+            replaced[rels] = _without_calc_chain(current(rels), rb"Relationship")
+            replaced["[Content_Types].xml"] = _without_calc_chain(current("[Content_Types].xml"), rb"Override")
 
         output = tempfile.SpooledTemporaryFile(max_size=20 * 1024 * 1024)
         try:
@@ -553,6 +843,8 @@ def apply_edits(path, sheets):
                         with package.zip.open(info) as source, target.open(_copy_info(info), "w") as copy:
                             while chunk := source.read(1024 * 1024):
                                 copy.write(chunk)
+                for name in sorted(replaced.keys() - package.names):
+                    target.writestr(name, replaced[name])
             output.seek(0)
         except zipfile.BadZipFile:
             output.close()
