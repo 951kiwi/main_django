@@ -286,7 +286,7 @@ def make_xlsx():
         "xl/_rels/workbook.xml.rels": relations(("worksheet", "worksheets/sheet1.xml"), ("styles", "styles.xml"), ("calcChain", "calcChain.xml"), ("worksheet", "/xl/worksheets/sheet2.xml")),
         "xl/calcChain.xml": "<calcChain/>",
         "xl/styles.xml": f'<styleSheet {NS}><fonts count="2"><font><sz val="11"/></font><font><b/><sz val="14"/><color rgb="FFFF0000"/><name val="Meiryo"/></font></fonts>'
-            '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor theme="4" tint="0.5"/></patternFill></fill></fills>'
+            '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor theme="4" tint="0.6"/></patternFill></fill></fills>'
             '<borders count="2"><border/><border><left style="thin"><color indexed="10"/></left><bottom style="double"/></border></borders>'
             '<cellXfs count="3"><xf numFmtId="0"/><xf numFmtId="31" fontId="1" fillId="1" borderId="1"><alignment horizontal="center" wrapText="1"/></xf><xf numFmtId="3" fillId="1"/></cellXfs></styleSheet>',
         "xl/worksheets/sheet1.xml": f'<worksheet {NS}><dimension ref="A1:D3"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><cols><col min="4" max="4" width="20" style="2" customWidth="1"/></cols>'
@@ -366,7 +366,7 @@ class XlsxTests(SimpleTestCase):
     def test_look(self):
         look = xlsx.read_look(BytesIO(make_xlsx()))
         self.assertEqual(look["styles"][1], {
-            "size": 14, "bold": True, "color": "#FF0000", "font": "Meiryo", "fill": "#A2B8E2", "left": "1px solid #FF0000", "bottom": "3px double #000000",
+            "size": 14, "bold": True, "color": "#FF0000", "font": "Meiryo", "fill": "#B4C7E7", "left": "1px solid #FF0000", "bottom": "3px double #000000",
             "align": "center", "wrap": True, "z": 'yyyy"年"m"月"d"日"',
         })
         sheet = look["sheets"]["売上"]
