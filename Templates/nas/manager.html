@@ -12,7 +12,18 @@ a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
 button{font:inherit;cursor:pointer}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 header{padding:16px clamp(16px,4vw,40px);border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 h1{font-size:20px;margin:0}header div{color:var(--muted);font-size:13px}header div a{color:#9acaff;margin-left:12px}
-main{max-width:1200px;margin:0 auto;padding:20px clamp(16px,4vw,40px) 120px}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1500px;min-height:calc(100vh - 64px);margin:0 auto}
+main{padding:20px clamp(16px,3vw,32px) 120px;min-width:0}
+#sidebar{border-right:1px solid var(--line);padding:16px 10px 40px}#sidebar summary{display:none}
+#tree ul{list-style:none;margin:0;padding:0 0 0 16px}#tree>ul{padding:0}
+.node{display:flex;align-items:center;border-radius:6px}.node:hover{background:var(--hover)}.node.current{background:#1e3352;font-weight:700}
+.node a{flex:1;min-width:0;padding:6px 8px 6px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node a:hover{text-decoration:none}
+.twisty{flex:none;width:26px;height:30px;padding:0;border:0;background:none;color:var(--muted)}.twisty[aria-expanded=true]{transform:rotate(90deg)}
+dialog{width:min(420px,calc(100vw - 32px));background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:20px}dialog::backdrop{background:#000a}
+dialog h2{font-size:17px;margin:0 0 14px}dialog input{font:inherit;width:100%;padding:9px 10px;border:1px solid #718096;border-radius:6px;background:var(--bg);color:var(--text)}
+#nameError{color:var(--danger);font-size:13px;min-height:20px;margin:6px 0}
+.dialog-buttons{display:flex;justify-content:flex-end;gap:10px}.dialog-buttons button{border:0;border-radius:6px;padding:8px 16px;background:#23344e;color:var(--text)}.dialog-buttons [type=submit]{background:var(--accent);color:#061326;font-weight:700}
 .menu{position:relative;display:inline-block}
 .menu summary{list-style:none;cursor:pointer;background:var(--accent);color:#061326;font-weight:700;border-radius:6px;padding:8px 16px}
 .menu summary::-webkit-details-marker{display:none}
@@ -28,7 +39,7 @@ th{color:var(--muted);font-size:12px;font-weight:600}tbody tr:hover{background:v
 .name{overflow-wrap:anywhere}.name a{display:flex;gap:12px;align-items:center}.icon{font-size:20px;line-height:1}
 .meta{white-space:nowrap;color:var(--muted);font-size:13px}
 .row-actions{display:flex;gap:14px;justify-content:flex-end;white-space:nowrap;font-size:13px;color:#9acaff}
-.danger{color:var(--danger);background:none;border:0;padding:0}.danger:hover{text-decoration:underline}
+.row-actions button{color:inherit;background:none;border:0;padding:0}.row-actions button:hover{text-decoration:underline}.row-actions .danger{color:var(--danger)}
 .empty{padding:64px 20px;text-align:center;color:var(--muted)}.empty b{display:block;color:var(--text);font-size:17px}
 footer{margin-top:28px}
 #drop{position:fixed;inset:12px;z-index:20;display:grid;place-items:center;text-align:center;pointer-events:none;background:#0b1220e0;border:2px dashed var(--accent);border-radius:14px;font-size:19px;font-weight:700;overflow-wrap:anywhere}
@@ -38,18 +49,22 @@ footer{margin-top:28px}
 progress{width:100%;height:6px;margin:10px 0 4px;accent-color:var(--accent)}
 #failures{max-height:200px;overflow:auto;margin:10px 0 0;padding:0;list-style:none;font-size:13px}
 #failures li{padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}#failures span{display:block;color:var(--danger)}
+@media(max-width:900px){.layout{display:block}#sidebar{border-right:0;border-bottom:1px solid var(--line);padding:10px 16px}#sidebar summary{display:block;cursor:pointer}#tree{margin-top:8px;max-height:45vh;overflow:auto}}
 @media(max-width:680px){thead{display:none}table,tbody{display:block}tr{display:flex;flex-wrap:wrap;gap:4px 14px;padding:12px 4px;border-bottom:1px solid var(--line)}td{border:0;padding:0}.name{width:100%}.row-actions{flex-wrap:wrap}}
 </style>
 </head>
 <body>
 <header><h1>📁 ファイル管理</h1><div>{{ request.user.get_username }}<a href="{% url 'logout' %}">ログアウト</a></div></header>
+<div class="layout">
+<details id="sidebar" open><summary>フォルダーの階層</summary><nav id="tree" aria-label="フォルダーの階層"></nav></details>
 <main>
 <div class="toolbar">
 <details class="menu" id="uploadMenu">
-<summary>＋ アップロード</summary>
+<summary>＋ 新規追加</summary>
 <div class="menu-items">
-<button type="button" data-pick="files">📄 ファイル</button>
-<button type="button" data-pick="folder">📁 フォルダー</button>
+<button type="button" id="newFolder">📁 新しいフォルダー</button>
+<button type="button" data-pick="files">⬆️ ファイルのアップロード</button>
+<button type="button" data-pick="folder">⬆️ フォルダーのアップロード</button>
 </div>
 </details>
 <span class="muted">ファイルやフォルダーをこの画面にドロップしても追加できます</span>
@@ -59,7 +74,7 @@ progress{width:100%;height:6px;margin:10px 0 4px;accent-color:var(--accent)}
 
 <div id="browser">
 <nav class="crumbs" aria-label="現在の場所">
-{% if breadcrumbs %}<a href="{% url 'fileuploader:manager' %}">マイファイル</a>{% else %}<span aria-current="page">マイファイル</span>{% endif %}
+{% if breadcrumbs %}<a href="{% url 'nas:manager' %}">マイファイル</a>{% else %}<span aria-current="page">マイファイル</span>{% endif %}
 {% for crumb in breadcrumbs %}<span aria-hidden="true">›</span>{% if forloop.last %}<span aria-current="page">{{ crumb.name }}</span>{% else %}<a href="?folder={{ crumb.path|urlencode }}">{{ crumb.name }}</a>{% endif %}{% endfor %}
 </nav>
 {% if folders or files %}
@@ -71,21 +86,22 @@ progress{width:100%;height:6px;margin:10px 0 4px;accent-color:var(--accent)}
 <td class="name"><a href="?folder={{ folder.path|urlencode }}"><span class="icon" aria-hidden="true">📁</span>{{ folder.name }}</a></td>
 <td class="meta">{{ folder.updated_at|date:"Y/m/d H:i" }}</td>
 <td class="meta">{{ folder.count }} 個の項目</td>
-<td>{% if not folder.count %}<div class="row-actions"><button class="danger" type="button" data-delete="{{ folder.path }}" data-name="{{ folder.name }}">削除</button></div>{% endif %}</td>
+<td><div class="row-actions"><button type="button" data-rename="{{ folder.path }}" data-name="{{ folder.name }}">名前の変更</button>{% if not folder.count %}<button class="danger" type="button" data-delete="{{ folder.path }}" data-name="{{ folder.name }}">削除</button>{% endif %}</div></td>
 </tr>
 {% endfor %}
 {% for item in files %}
 <tr>
 <td class="name">
-{% if item.is_image or item.is_pdf %}<a href="{% url 'fileuploader:file_content' %}?path={{ item.relative_path|urlencode }}" target="_blank" rel="noopener"><span class="icon" aria-hidden="true">{% if item.is_image %}🖼️{% else %}📕{% endif %}</span>{{ item.name }}</a>
-{% elif item.extension == ".xlsx" %}<a href="{% url 'fileuploader:excel_editor' %}?path={{ item.relative_path|urlencode }}"><span class="icon" aria-hidden="true">📊</span>{{ item.name }}</a>
-{% else %}<a href="{% url 'fileuploader:download' %}?path={{ item.relative_path|urlencode }}"><span class="icon" aria-hidden="true">📄</span>{{ item.name }}</a>{% endif %}
+{% if item.is_image or item.is_pdf %}<a href="{% url 'nas:file_content' %}?path={{ item.relative_path|urlencode }}" target="_blank" rel="noopener"><span class="icon" aria-hidden="true">{% if item.is_image %}🖼️{% else %}📕{% endif %}</span>{{ item.name }}</a>
+{% elif item.extension == ".xlsx" %}<a href="{% url 'nas:excel_editor' %}?path={{ item.relative_path|urlencode }}"><span class="icon" aria-hidden="true">📊</span>{{ item.name }}</a>
+{% else %}<a href="{% url 'nas:download' %}?path={{ item.relative_path|urlencode }}"><span class="icon" aria-hidden="true">📄</span>{{ item.name }}</a>{% endif %}
 </td>
 <td class="meta">{{ item.updated_at|date:"Y/m/d H:i" }}</td>
 <td class="meta">{{ item.size|filesizeformat }}</td>
 <td><div class="row-actions">
-{% if item.is_office_document and item.extension != ".xlsx" %}<a href="{% url 'fileuploader:office_editor' %}?path={{ item.relative_path|urlencode }}">編集</a>{% endif %}
-<a href="{% url 'fileuploader:download' %}?path={{ item.relative_path|urlencode }}">ダウンロード</a>
+{% if item.is_office_document and item.extension != ".xlsx" %}<a href="{% url 'nas:office_editor' %}?path={{ item.relative_path|urlencode }}">編集</a>{% endif %}
+<a href="{% url 'nas:download' %}?path={{ item.relative_path|urlencode }}">ダウンロード</a>
+<button type="button" data-rename="{{ item.relative_path }}" data-name="{{ item.name }}">名前の変更</button>
 <button class="danger" type="button" data-delete="{{ item.relative_path }}" data-name="{{ item.name }}">削除</button>
 </div></td>
 </tr>
@@ -98,6 +114,7 @@ progress{width:100%;height:6px;margin:10px 0 4px;accent-color:var(--accent)}
 </div>
 <footer class="muted">1ファイル最大 {{ max_upload_mb }}MB。同じ場所に同じ名前のファイルがある場合は上書きします。</footer>
 </main>
+</div>
 
 <div id="drop" hidden><div>ドロップして「{% if breadcrumbs %}{% with last=breadcrumbs|last %}{{ last.name }}{% endwith %}{% else %}マイファイル{% endif %}」に追加</div></div>
 <section id="progress" aria-live="polite" hidden>
@@ -107,15 +124,23 @@ progress{width:100%;height:6px;margin:10px 0 4px;accent-color:var(--accent)}
 <ul id="failures"></ul>
 </section>
 
+<dialog id="nameDialog" aria-labelledby="nameTitle"><form method="dialog">
+<h2 id="nameTitle"></h2>
+<input id="nameInput" autocomplete="off" maxlength="255" aria-label="名前" aria-describedby="nameError">
+<div id="nameError" role="alert"></div>
+<div class="dialog-buttons"><button type="button" id="nameCancel">キャンセル</button><button type="submit" id="nameOk"></button></div>
+</form></dialog>
+
 {{ upload_config|json_script:"uploadConfig" }}
 <script>
 const csrf = "{{ csrf_token }}";
-const uploadUrl = "{% url 'fileuploader:upload' %}";
+const uploadUrl = "{% url 'nas:upload' %}";
 const config = JSON.parse(document.getElementById("uploadConfig").textContent);
 const $ = id => document.getElementById(id);
 
 // Django は1リクエスト100ファイルまでなので、少数ずつ分けて送る
 const BATCH_FILES = 20;
+const PARALLEL = 3; // サーバーまで距離があるので、同時に送って待ち時間を減らす
 const BATCH_BYTES = 50 * 1024 * 1024;
 const JUNK = /^(thumbs\.db|desktop\.ini|\.ds_store|\._.*|~\$.*)$/i;
 
@@ -178,33 +203,33 @@ async function runUpload(items, unreadable) {
 
   const ready = items.filter(({file, path}) => {
     if (JUNK.test(file.name)) { skipped++; return false; }
-    const dot = file.name.lastIndexOf(".");
-    const ext = dot > 0 ? file.name.slice(dot).toLowerCase() : "";
-    if (!config.extensions.includes(ext)) { fail(path, "このファイル形式は許可されていません。"); return false; }
     if (file.size > config.maxBytes) { fail(path, "ファイルサイズが上限を超えています。"); return false; }
     return true;
   });
 
   const totalBytes = ready.reduce((sum, item) => sum + item.file.size, 0) || 1;
-  let sentBytes = 0, processed = 0;
-  const show = loaded => {
+  const batches = makeBatches(ready), sentBytes = batches.map(() => 0);
+  let processed = 0, next = 0;
+  const show = () => {
     $("progressTitle").textContent = `アップロード中… ${processed} / ${ready.length} 件`;
-    $("progressBar").value = Math.min(1, (sentBytes + loaded) / totalBytes);
+    $("progressBar").value = Math.min(1, sentBytes.reduce((a, b) => a + b, 0) / totalBytes);
   };
   $("progressNote").textContent = "完了するまでこの画面を開いたままにしてください";
-  show(0);
-  for (const batch of makeBatches(ready)) {
+  show();
+  const worker = async () => { while (next < batches.length) {
+    const index = next++, batch = batches[index];
     const batchBytes = batch.reduce((sum, item) => sum + item.file.size, 0);
     try {
-      const result = await sendBatch(batch, loaded => show(Math.min(loaded, batchBytes)));
+      const result = await sendBatch(batch, loaded => { sentBytes[index] = Math.min(loaded, batchBytes); show(); });
       uploaded += result.uploaded.length;
       result.failed.forEach(item => fail(item.path, item.error));
     } catch (error) {
       batch.forEach(item => fail(item.path, error.message));
     }
-    sentBytes += batchBytes; processed += batch.length;
-    show(0);
-  }
+    sentBytes[index] = batchBytes; processed += batch.length;
+    show();
+  } };
+  await Promise.all(Array.from({length: PARALLEL}, worker));
 
   $("progressBar").value = 1;
   $("progressTitle").textContent = failed ? `${uploaded} 件追加、${failed} 件失敗` : `${uploaded} 件追加しました`;
@@ -220,6 +245,7 @@ function upload(items, unreadable = []) {
 }
 
 async function refreshList() {
+  loadTree();
   try {
     const response = await fetch(location.href);
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
@@ -278,12 +304,99 @@ window.addEventListener("drop", async e => {
   upload(items, unreadable);
 });
 
+/* ---- 階層ツリー ---- */
+const managerUrl = "{% url 'nas:manager' %}", foldersUrl = "{% url 'nas:subfolders' %}";
+// 開いているフォルダーまでの道のりは、最初から広げておく
+const expanded = new Set(config.folder.split("/").map((_, i, parts) => parts.slice(0, i + 1).join("/")));
+let treeRequest = 0;
+
+async function folderList(path) {
+  const response = await fetch(foldersUrl + "?" + new URLSearchParams({path}));
+  if (!response.ok || response.redirected) throw new Error();
+  const ul = document.createElement("ul");
+  ul.append(...await Promise.all((await response.json()).folders.map(folderNode)));
+  return ul;
+}
+async function folderNode({name, path, expandable}) {
+  const li = document.createElement("li"), row = document.createElement("div"), link = document.createElement("a"), twisty = document.createElement("button");
+  row.className = "node";
+  link.href = path ? managerUrl + "?" + new URLSearchParams({folder: path}) : managerUrl;
+  link.textContent = "📁 " + name;
+  link.title = name;
+  if (path === config.folder) { row.classList.add("current"); link.setAttribute("aria-current", "page"); }
+  twisty.type = "button"; twisty.className = "twisty"; twisty.textContent = expandable ? "›" : "";
+  twisty.disabled = !expandable;
+  row.append(twisty, link);
+  li.append(row);
+  if (!expandable) return li;
+  twisty.setAttribute("aria-label", name + " の中を表示");
+  const open = expanded.has(path);
+  twisty.setAttribute("aria-expanded", open);
+  if (open) li.append(await folderList(path));
+  twisty.addEventListener("click", async () => {
+    const opening = twisty.getAttribute("aria-expanded") !== "true";
+    twisty.setAttribute("aria-expanded", opening);
+    li.querySelector("ul")?.remove();
+    if (!opening) { expanded.delete(path); return; }
+    expanded.add(path);
+    try { const ul = await folderList(path); if (expanded.has(path) && !li.querySelector("ul")) li.append(ul); }
+    catch (e) { twisty.setAttribute("aria-expanded", false); expanded.delete(path); }
+  });
+  return li;
+}
+async function loadTree() {
+  const request = ++treeRequest;
+  try {
+    const root = document.createElement("ul");
+    expanded.add("");
+    root.append(await folderNode({name: "マイファイル", path: "", expandable: true}));
+    if (request === treeRequest) $("tree").replaceChildren(root);
+  } catch (e) { if (request === treeRequest) $("tree").textContent = "階層を読み込めませんでした。"; }
+}
+if (matchMedia("(max-width:900px)").matches) $("sidebar").open = false;
+loadTree();
+
+/* ---- フォルダーの作成と名前の変更 ---- */
+let submitName = null;
+function askName({title, ok, value, stem, url, data}) {
+  $("nameTitle").textContent = title;
+  $("nameOk").textContent = ok;
+  $("nameError").textContent = "";
+  $("nameInput").value = value;
+  submitName = {url, data};
+  $("nameDialog").showModal();
+  $("nameInput").setSelectionRange(0, stem);
+}
+$("newFolder").addEventListener("click", () => {
+  $("uploadMenu").open = false;
+  askName({title: "新しいフォルダー", ok: "作成", value: "新しいフォルダー", stem: 8, url: "{% url 'nas:create_folder' %}", data: {folder: config.folder}});
+});
+document.addEventListener("click", e => {
+  const button = e.target.closest("[data-rename]");
+  if (!button) return;
+  const name = button.dataset.name, dot = name.lastIndexOf(".");
+  // 拡張子を誤って消さないよう、名前の部分だけを選択しておく
+  askName({title: "名前の変更", ok: "変更", value: name, stem: dot > 0 ? dot : name.length, url: "{% url 'nas:rename' %}", data: {path: button.dataset.rename}});
+});
+$("nameCancel").addEventListener("click", () => $("nameDialog").close());
+$("nameDialog").querySelector("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("nameOk").disabled = true;
+  try {
+    const response = await fetch(submitName.url, {method: "POST", headers: {"X-CSRFToken": csrf}, body: new URLSearchParams({...submitName.data, name: $("nameInput").value})});
+    const result = await response.json().catch(() => ({error: "ログインの有効期限が切れています。ページを再読み込みしてください。"}));
+    if (result.ok) { $("nameDialog").close(); await refreshList(); }
+    else $("nameError").textContent = result.error;
+  } catch (error) { $("nameError").textContent = "通信に失敗しました。"; }
+  finally { $("nameOk").disabled = false; }
+});
+
 /* ---- 削除 ---- */
 document.addEventListener("click", async e => {
   const button = e.target.closest("[data-delete]");
   if (!button || !confirm(`「${button.dataset.name}」を削除しますか？`)) return;
   try {
-    const response = await fetch("{% url 'fileuploader:delete' %}", {
+    const response = await fetch("{% url 'nas:delete' %}", {
       method: "POST", headers: {"X-CSRFToken": csrf}, body: new URLSearchParams({path: button.dataset.delete}),
     });
     if (!response.ok) throw new Error();

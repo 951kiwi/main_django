@@ -28,6 +28,17 @@ class StoredFile:
     updated_at: datetime
 
     @property
+    def version(self):
+        """Changes whenever the file is saved, by the browser or over Samba."""
+        stat = self.path.stat()
+        return f"{stat.st_mtime_ns}-{stat.st_size}"
+
+    @property
+    def open_in_excel(self):
+        """Excel keeps a ~$name file next to a workbook while it is open."""
+        return self.path.with_name(f"~${self.name}").exists()
+
+    @property
     def name(self):
         return self.relative_path.rpartition("/")[2]
 
@@ -156,6 +167,54 @@ def save_file(user, relative_path, chunks):
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _check_visible_name(name):
+    name = name.strip()
+    if not name:
+        raise ValueError("名前を入力してください。")
+    _check_new_name(name)
+    if HIDDEN_NAME.match(name):
+        raise ValueError("この名前は使用できません。")
+    return name
+
+
+def create_folder(user, folder, name):
+    target = resolve(user, folder) / _check_visible_name(name)
+    if not folder:
+        target.parent.mkdir(parents=True, exist_ok=True)
+    target.mkdir()
+
+
+def rename(user, relative_path, new_name):
+    """Rename a file or folder in place, never replacing an existing one."""
+    source = resolve(user, relative_path)
+    if source == user_root(user).resolve():
+        raise ValueError("このフォルダーの名前は変更できません。")
+    if not source.exists():
+        raise FileNotFoundError(relative_path)
+    target = source.with_name(_check_visible_name(new_name))
+    # 大文字小文字だけの変更は、Windows では同じファイルに見える
+    if target.exists() and not target.samefile(source):
+        raise FileExistsError(new_name)
+    source.rename(target)
+
+
+def list_subfolders(user, folder):
+    """Sub-folders for the tree, with whether each one can be expanded."""
+    path = resolve(user, folder)
+    if not folder and not path.exists():
+        return []
+    prefix = f"{folder}/" if folder else ""
+    result = []
+    for entry in _visible_entries(path):
+        try:
+            if entry.is_dir():
+                expandable = any(child.is_dir() for child in _visible_entries(entry.path))
+                result.append({"name": entry.name, "path": prefix + entry.name, "expandable": expandable})
+        except OSError:
+            continue
+    return result
 
 
 def delete(user, relative_path):

@@ -1,10 +1,13 @@
 from django.urls import path
 from . import views
 
-app_name = "fileuploader"
+app_name = "nas"
 urlpatterns = [
     path("", views.file_manager, name="manager"),
     path("upload/", views.upload_files, name="upload"),
+    path("folders/", views.subfolders, name="subfolders"),
+    path("folders/create/", views.create_folder, name="create_folder"),
+    path("rename/", views.rename, name="rename"),
     path("file/content/", views.file_content, name="file_content"),
     path("file/download/", views.download_file, name="download"),
     path("file/delete/", views.delete_file, name="delete"),

@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ item.name }} - オンライン編集</title>
 <style>body{margin:0;background:#0b1220;color:#e8eef8;font:15px system-ui}header{padding:12px 18px;background:#111c2f;display:flex;gap:16px;justify-content:space-between}a{color:#9acaff}#editor{height:calc(100vh - 52px)}</style>
 <script src="{{ server_url }}/web-apps/apps/api/documents/api.js"></script></head>
-<body><header><a href="{% url 'fileuploader:manager' %}{% if item.folder %}?folder={{ item.folder|urlencode }}{% endif %}">← ファイル一覧</a><span>{{ item.name }}</span></header>
+<body><header><a href="{% url 'nas:manager' %}{% if item.folder %}?folder={{ item.folder|urlencode }}{% endif %}">← ファイル一覧</a><span>{{ item.name }}</span></header>
 <div id="editor"></div>
 <script>
 const config = {{ config_json|safe }};

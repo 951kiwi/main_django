@@ -18,7 +18,7 @@ from django.contrib import admin
 from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import include,path
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -29,7 +29,9 @@ urlpatterns = [
     path('FamilyCar/',include('app_FamilyCar.urls')),
     path('worker/',include('app_worker.urls')),
     path('anime/',include('app_anime.urls')),
-    path('fileuploader/',include('app_fileuploader.urls')),
+    path('nas/',include('app_NAS.urls')),
+    # 以前のURLのブックマーク用
+    path('fileuploader/',RedirectView.as_view(pattern_name='nas:manager',query_string=True)),
     path('Xmas/',include('app_Xmas.urls')),
     path('smarthome/',include('app_smarthome.urls')),
     path('wifi-profiles/', include('app_wifi.urls')),
