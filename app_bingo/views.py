@@ -17,7 +17,10 @@ from .services import get_game, state_payload, start_next_round, reroll_cards, r
 @never_cache
 def admin_page(request):
     get_game()
-    return render(request, "bingo/admin.html")
+    # ESP32 TCP Host opens this page with ?dock=<width> and sits on the left of it.
+    dock = request.GET.get("dock", "")
+    dock_width = min(int(dock), 900) if dock.isascii() and dock.isdigit() else 0
+    return render(request, "bingo/admin.html", {"dock_width": dock_width})
 
 
 @never_cache
