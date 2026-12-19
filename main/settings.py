@@ -180,6 +180,9 @@ else:
     STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
     MEDIA_URL = 'media/'
     MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+# ファイル管理の保存先。/media/ はログインなしで公開されるため、MEDIA_ROOT の外に置く
+FILEUPLOADER_ROOT = os.getenv("FILEUPLOADER_ROOT") or BASE_DIR / "nas"
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
 
