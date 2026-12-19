@@ -18,22 +18,23 @@ button,select{font:inherit;border:0;border-radius:6px;padding:8px 12px;backgroun
 #hint{min-height:20px;padding:0 20px;background:#17243a;color:var(--muted);font:12px ui-monospace,monospace}
 #grid-wrap{flex:1;overflow:auto;min-height:0}
 table{border-collapse:separate;border-spacing:0;background:#fff;color:#111}
-th,td{border:solid #d2d8e1;border-width:0 1px 1px 0;height:26px;padding:3px 7px;white-space:nowrap}
-th{background:#e9eef5;position:sticky;top:0;z-index:1;font-weight:600}.rowhead{left:0;z-index:0;min-width:42px;text-align:center}thead th:first-child{left:0;z-index:2}
-td{min-width:92px;max-width:320px;overflow:hidden;text-overflow:ellipsis;outline:none;cursor:cell}
+table{table-layout:fixed}
+th,td{border:solid #d2d8e1;border-width:0 1px 1px 0;padding:0 4px;white-space:nowrap;overflow:hidden;line-height:1.25}
+th{background:#e9eef5;position:sticky;top:0;z-index:1;font-weight:600}.rowhead{left:0;text-align:center}thead th:first-child{left:0;z-index:2}
+td{text-overflow:ellipsis;vertical-align:bottom;outline:none;cursor:cell}td.spill{overflow:visible}td.wrap{white-space:pre-wrap;overflow-wrap:anywhere}table.plain td{border-color:transparent}
 .number{text-align:right}.center{text-align:center}td.selected{box-shadow:inset 0 0 0 2px #2385ff}
 #status{padding:8px 20px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;white-space:pre-wrap}#status.error{color:var(--danger)}
 </style></head><body>
 <header><h1>📊 {{ item.name }}</h1><a href="{% url 'nas:manager' %}{% if item.folder %}?folder={{ item.folder|urlencode }}{% endif %}">← ファイル一覧に戻る</a></header>
 {% if item.open_in_excel %}<div class="notice">このファイルは、今Excelで開かれているようです。同時に保存すると、片方の変更が消えることがあります。</div>{% endif %}
 <div class="toolbar"><label>シート <select id="sheet"></select></label><button id="save" type="button">保存</button>
-<span class="muted">この画面で保存すると、色・罫線などの書式やグラフは失われます。残したいファイルは、Z: ドライブなどからExcelで開いてください。</span></div>
+<span class="muted">変えたセルだけを書き換えます。グラフや画像は画面に出ませんが、ファイルには残ります。</span></div>
 <div id="formula-bar"><span id="cell-address">A1</span><span id="cell-kind">値</span><input id="formula-input" aria-label="セルの値または数式" autocomplete="off" spellcheck="false" placeholder="値、または =SUM(A1:A5) のような数式"></div>
 <div id="hint" aria-live="polite"></div>
 <div id="truncated" class="notice" hidden>大きなシートのため、1000行・100列までを表示しています。表示していない部分も、保存時に残ります。</div>
 <div id="grid-wrap"><p style="padding:0 20px">Excelを読み込んでいます…</p></div>
 <div id="status" role="status"></div>
 {{ editor_config|json_script:"editorConfig" }}
-<script src="{% static 'nas/js/formula.js' %}"></script>
-<script src="{% static 'nas/js/excel_editor.js' %}"></script>
+<script src="{% static 'nas/js/formula.js' %}?v=2"></script>
+<script src="{% static 'nas/js/excel_editor.js' %}?v=2"></script>
 </body></html>

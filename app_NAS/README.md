@@ -38,11 +38,12 @@ python manage.py import_document_files
 Default limit is 100 MiB per file. Override in settings.py with `FILEUPLOADER_MAX_UPLOAD_BYTES`.
 
 ## Excel editor
-SheetJS (CDN) reads and writes the file, `static/nas/js/formula.js` calculates formulas, and `static/nas/js/excel_editor.js` is the screen.
+SheetJS (CDN) reads the values, `static/nas/js/formula.js` calculates formulas, and `static/nas/js/excel_editor.js` is the screen. `xlsx.py` sends colours, borders and sizes to the screen, and saves by replacing only the changed cells inside the stored file.
 
 - About 160 functions are supported. New formulas that use an unsupported function are refused; unsupported formulas already in a file are kept with the value Excel last saved.
-- Saving drops formatting such as colours and borders, and charts. Open such files in Excel instead.
-- If the file was saved elsewhere after it was opened, the editor asks before overwriting it. There is no real-time co-editing.
+- Saving keeps formatting, charts, images, conditional formatting and everything else in the file. Charts, images and conditional formatting are not drawn on the screen.
+- The screen cannot change colours or borders, insert rows, or edit array formulas and table headers. Use Excel for those.
+- If the file was saved elsewhere after it was opened, the editor asks, then writes only its own changed cells into the newer file. There is no real-time co-editing.
 
 Formula tests need Node.js:
 

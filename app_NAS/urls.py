@@ -13,6 +13,7 @@ urlpatterns = [
     path("file/delete/", views.delete_file, name="delete"),
     path("file/edit/", views.office_editor, name="office_editor"),
     path("file/excel/", views.excel_editor, name="excel_editor"),
+    path("file/excel/look/", views.excel_look, name="excel_look"),
     path("file/excel/save/", views.excel_save, name="excel_save"),
     path("file/onlyoffice-callback/", views.onlyoffice_callback, name="onlyoffice_callback"),
     path("upload_success/", views.file_manager, name="upload_success"),

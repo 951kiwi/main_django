@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.csrf import csrf_exempt
 from django.middleware.csrf import get_token
-from . import storage
+from . import storage, xlsx
 
 MAX_UPLOAD_BYTES = int(getattr(settings, "FILEUPLOADER_MAX_UPLOAD_BYTES", 100 * 1024 * 1024))
 
@@ -147,6 +147,7 @@ def excel_editor(request):
         "item": item,
         "editor_config": {
             "contentUrl": _file_url("nas:file_content", item),
+            "lookUrl": _file_url("nas:excel_look", item),
             "saveUrl": _file_url("nas:excel_save", item),
             "version": item.version,
             "csrf": get_token(request),
@@ -154,23 +155,47 @@ def excel_editor(request):
     })
 
 @login_required
-@require_POST
-def excel_save(request):
+@require_GET
+def excel_look(request):
+    """Colours, borders and column widths, which SheetJS does not read."""
     item = _stored_file(request)
     if item.extension != ".xlsx":
         raise Http404("この編集画面は .xlsx ファイル専用です。")
-    uploaded = request.FILES.get("workbook")
-    if not uploaded:
-        return JsonResponse({"ok": False, "error": "保存するExcelファイルがありません。"}, status=400)
-    if uploaded.size > MAX_UPLOAD_BYTES:
-        return JsonResponse({"ok": False, "error": "ファイルサイズが上限を超えています。"}, status=400)
-    # 開いた後にほかの画面やExcelで保存されていたら、確認なしに上書きしない
-    if request.POST.get("version") != item.version and request.POST.get("overwrite") != "1":
-        return JsonResponse({"ok": False, "conflict": True, "error": "開いている間に、別の場所でこのファイルが保存されました。"}, status=409)
-    if not uploaded.name.lower().endswith(".xlsx"):
-        return JsonResponse({"ok": False, "error": ".xlsx ファイルを送信してください。"}, status=400)
     try:
-        storage.save_file(request.user, item.relative_path, uploaded.chunks())
+        response = JsonResponse({"ok": True, **xlsx.read_look(item.path)})
+    except xlsx.XlsxError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+    except OSError:
+        raise Http404("ファイルが見つかりません。")
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+@login_required
+@require_POST
+def excel_save(request):
+    """Write the changed cells into the stored file. Everything else in it stays as it is."""
+    item = _stored_file(request)
+    if item.extension != ".xlsx":
+        raise Http404("この編集画面は .xlsx ファイル専用です。")
+    uploaded = request.FILES.get("changes")
+    if not uploaded:
+        return JsonResponse({"ok": False, "error": "画面が古いため保存できません。Ctrl + F5 で読み込み直してください。"}, status=400)
+    if uploaded.size > MAX_UPLOAD_BYTES:
+        return JsonResponse({"ok": False, "error": "変更が多すぎるため、一度に保存できません。"}, status=400)
+    # 開いた後にほかの画面やExcelで保存されていたら、確認なしに書き込まない
+    conflict = JsonResponse({"ok": False, "conflict": True, "error": "開いている間に、別の場所でこのファイルが保存されました。"}, status=409)
+    version = item.version
+    if request.POST.get("version") != version and request.POST.get("merge") != "1":
+        return conflict
+    try:
+        with xlsx.apply_edits(item.path, json.loads(uploaded.read().decode("utf-8"))) as edited:
+            if item.version != version:
+                return conflict
+            storage.save_file(request.user, item.relative_path, iter(lambda: edited.read(1024 * 1024), b""))
+    except xlsx.XlsxError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError):
+        return JsonResponse({"ok": False, "error": "保存する内容を読み取れませんでした。"}, status=400)
     except OSError:
         return JsonResponse({"ok": False, "error": "サーバーに保存できませんでした。"}, status=500)
     return JsonResponse({"ok": True, "version": item.version})
