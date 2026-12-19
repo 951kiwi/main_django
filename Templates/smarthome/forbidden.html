@@ -1,0 +1,11 @@
+{% extends "smarthome/manage_base.html" %}
+{% block title %}権限がありません{% endblock %}
+{% block heading %}権限がありません{% endblock %}
+{% block back %}{% endblock %}
+{% block content %}
+<section class="panel">
+    <p>スマートホームを操作できるのは、スタッフ権限のあるアカウントだけです。</p>
+    <p class="hint">管理者に、管理サイトのユーザー画面で「スタッフ権限」を付けてもらってください（現在のアカウント: {{ request.user.username }}）。</p>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="button">ログアウトして切り替える</button></form>
+</section>
+{% endblock %}

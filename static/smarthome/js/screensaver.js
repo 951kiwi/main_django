@@ -6,7 +6,8 @@
     // 設定
     // =========================================
 
-    const IDLE_TIME = 10 * 1000;
+    // 設定画面で変更できる（既定10秒）
+    const IDLE_TIME = (Number(window.SCREENSAVER_IDLE_SECONDS) || 10) * 1000;
     const DEFAULT_IMAGE_DURATION = 10;
     const ERROR_RETRY_DELAY = 5000;
     const FADE_DURATION = 300;

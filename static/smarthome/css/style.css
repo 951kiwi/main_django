@@ -200,15 +200,17 @@ body {
 ========================================================= */
 
 .away-box {
-    margin-top: auto;
+    min-width: 0;
+    min-height: 0;
+    padding: 10px 24px;
 
-    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
 
-    border-radius: 17px;
-
-    border:
-        1px solid rgba(42, 111, 190, 0.45);
-
+    border-radius: 22px;
+    border: 1px solid rgba(42, 111, 190, 0.45);
     background:
         linear-gradient(
             145deg,
@@ -216,61 +218,72 @@ body {
             rgba(2, 14, 29, 0.9)
         );
 
-    box-shadow:
-        inset 0 0 30px rgba(0, 100, 255, 0.06);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.away-box.active {
+    border-color: #8b55ff;
+    background:
+        linear-gradient(
+            145deg,
+            rgba(84, 39, 140, 0.75),
+            rgba(38, 21, 68, 0.85)
+        );
+}
+
+.away-box:disabled {
+    opacity: 0.6;
+    cursor: wait;
 }
 
 .away-header {
     display: flex;
     align-items: center;
-
-    gap: 10px;
+    gap: 12px;
 }
 
 .away-icon {
     color: #1687ff;
+    font-size: 24px;
+}
 
-    font-size: 21px;
+.away-box.active .away-icon {
+    color: #c4a5ff;
 }
 
 .away-title {
-    font-size: 17px;
-
     flex: 1;
+    font-size: 20px;
 }
 
 .mini-switch {
     display: flex;
     align-items: center;
-
     gap: 8px;
-
-    padding: 4px 7px;
-
+    padding: 5px 9px;
     border-radius: 20px;
-
     background: #172b42;
+    font-size: 14px;
+}
 
-    font-size: 13px;
+.away-box.active .mini-switch {
+    background: #8b55ff;
 }
 
 .mini-knob {
-    width: 17px;
-    height: 17px;
-
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
-
     background: #dce6f0;
 }
 
 .away-description {
-    margin-top: 15px;
-
-    line-height: 1.7;
-
     color: #a8b8cb;
-
-    font-size: 14px;
+    font-size: 13px;
 }
 
 
@@ -2280,102 +2293,129 @@ body {
 }
 
 
-/* =========================================================
-   シーン
-========================================================= */
+/* 電力グラフ（24時間） */
 
-.scene-buttons {
-    display: grid;
-
-    grid-template-columns:
-        repeat(3, 1fr);
-
-    gap: 2cqw;
-
-    min-width: 0;
-    min-height: 0;
+.energy-title,
+.month-title {
+    font-size: 13px;
+    white-space: nowrap;
 }
 
-.scene-button {
+.energy-number {
+    margin-top: 6px;
+    font-size: 28px;
+    white-space: nowrap;
+}
+
+.energy-number b,
+.month-number b {
+    margin-right: 5px;
+    font-weight: 500;
+}
+
+.energy-chart-area {
+    width: 44%;
+    height: 100%;
     min-width: 0;
-    min-height: 0;
-
-    padding: 2cqh;
-
-    border-radius: 20px;
-
-    border: 1px solid;
-
-    cursor: pointer;
-
-    color: white;
-
-    font-size: clamp(
-        11px,
-        2.5cqh,
-        18px
-    );
+    padding: 8px 2cqw;
 
     display: flex;
-
     flex-direction: column;
-
-    align-items: center;
-    justify-content: center;
-
-    gap: 1cqh;
-
-    transition:
-        transform 0.2s,
-        filter 0.2s;
 }
 
-.scene-button:hover {
-    transform: translateY(-2px);
-
-    filter: brightness(1.15);
+.energy-chart {
+    width: 100%;
+    height: auto;
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+    gap: 2px;
+    border-bottom: 1px solid rgba(150, 180, 210, 0.3);
 }
 
-.scene-icon {
-    font-size: clamp(
-        18px,
-        4cqh,
-        30px
-    );
+.chart-label {
+    position: static;
+    margin-top: 4px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
 }
 
-.scene-button.away {
-    border-color: #8b55ff;
-
-    background:
-        linear-gradient(
-            145deg,
-            rgba(84, 39, 140, 0.55),
-            rgba(38, 21, 68, 0.65)
-        );
+.month-number {
+    margin-top: 4px;
+    font-size: 20px;
+    white-space: nowrap;
 }
 
-.scene-button.all-light {
-    border-color: #ff9f1c;
-
-    background:
-        linear-gradient(
-            145deg,
-            rgba(133, 78, 15, 0.5),
-            rgba(65, 39, 11, 0.65)
-        );
+.month-target {
+    margin-top: 3px;
+    font-size: 11px;
 }
 
-.scene-button.all-off {
-    border-color: #bd3f63;
-
-    background:
-        linear-gradient(
-            145deg,
-            rgba(125, 31, 54, 0.52),
-            rgba(66, 18, 32, 0.7)
-        );
+.target-bar {
+    height: 5px;
+    margin-top: 5px;
+    overflow: hidden;
 }
+
+.target-value {
+    width: 0;
+}
+
+.target-value.over {
+    background: #f56565;
+}
+
+
+/* =========================================================
+   通知・状態取得エラー
+========================================================= */
+
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    z-index: 10000;
+
+    max-width: 80vw;
+    padding: 14px 24px;
+
+    border-radius: 14px;
+    background: #14532d;
+    color: #fff;
+    font-size: 16px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+
+    opacity: 0;
+    transform: translate(-50%, 20px);
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+}
+
+.toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.toast.ng {
+    background: #991b1b;
+}
+
+.device-card.status-error::after {
+    content: "⚠ 状態を取得できません";
+    position: absolute;
+    left: 50%;
+    bottom: 4px;
+    transform: translateX(-50%);
+    padding: 2px 10px;
+    border-radius: 8px;
+    background: rgba(153, 27, 27, 0.9);
+    font-size: 11px;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+
 /* =========================================
    Screen Saver
 ========================================= */

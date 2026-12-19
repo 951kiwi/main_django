@@ -79,3 +79,25 @@ def fetch_switchbot_status(device_id: str):
     headers = get_switchbot_headers()
     response = requests.get(url, headers=headers, timeout=5)
     return response.json()
+
+
+def fetch_status_safe(device_id: str):
+    """通信エラーでも例外やNoneにせず、必ずdictを返す"""
+    try:
+        data = fetch_switchbot_status(device_id)
+        if isinstance(data, dict):
+            return data
+        message = "不正な応答"
+    except Exception as e:
+        message = f"通信エラー: {type(e).__name__}"
+    return {"statusCode": 500, "message": message, "body": {}}
+
+
+def list_switchbot_devices():
+    """SwitchBotアカウントに登録されている機器の一覧"""
+    response = requests.get(
+        "https://api.switch-bot.com/v1.1/devices",
+        headers=get_switchbot_headers(),
+        timeout=8,
+    )
+    return response.json()

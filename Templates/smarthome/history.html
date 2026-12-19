@@ -1,0 +1,33 @@
+{% extends "smarthome/manage_base.html" %}
+{% block title %}履歴{% endblock %}
+{% block heading %}操作履歴{% endblock %}
+{% block content %}
+<section class="panel">
+    <div class="panel-head">
+        <p class="hint">新しい順に最大100件</p>
+        <nav class="tabs">
+            <a href="?" {% if not failed_only %}class="current"{% endif %}>すべて</a>
+            <a href="?failed=1" {% if failed_only %}class="current"{% endif %}>失敗だけ</a>
+        </nav>
+    </div>
+    <table class="list">
+        <thead><tr><th>日時</th><th>デバイス</th><th>操作</th><th>結果</th></tr></thead>
+        <tbody>
+        {% for log in logs %}
+            <tr>
+                <td class="nowrap">{{ log.created_at|date:"n/j H:i:s" }}</td>
+                <td>{{ log.device.name|default:"（削除済み）" }}</td>
+                <td>{{ log.action }}</td>
+                <td>
+                    <span class="badge {% if log.success %}ok{% else %}ng{% endif %}">{% if log.success %}成功{% else %}失敗{% endif %}</span>
+                    {{ log.message }}
+                </td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="4" class="hint">履歴はありません。</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <p class="hint">「成功」はSwitchBotが命令を受け付けたという意味です。赤外線の機器は、実際に動いたかまでは確認できません。</p>
+</section>
+{% endblock %}

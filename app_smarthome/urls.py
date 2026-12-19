@@ -23,4 +23,11 @@ urlpatterns = [
     path("screensaver/",views.screensaver_settings,name="screensaver_settings"),
     # ⭐ 全デバイス一括取得は単体取得より「前」に置く
     path("api/devices/status/all/", views.get_all_devices_status_view, name="all_devices_status"),
+    path("api/away/", views.away_mode, name="smarthome_away"),
+    path("api/switchbot/devices/", views.switchbot_devices, name="smarthome_switchbot_devices"),
+    path("devices/", views.device_list, name="smarthome_devices"),
+    path("devices/add/", views.device_edit, name="smarthome_device_add"),
+    path("devices/<int:pk>/", views.device_edit, name="smarthome_device_edit"),
+    path("devices/<int:pk>/delete/", views.device_delete, name="smarthome_device_delete"),
+    path("history/", views.history, name="smarthome_history"),
 ]
