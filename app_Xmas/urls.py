@@ -18,7 +18,7 @@ from django.contrib import admin
 from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import include,path
-from app_Xmas.views import pc_view,quiz_view,join_view,player_logout_view,adminpage,pc_state_api,surprisebox_view,main_page
+from app_Xmas.views import pc_view,quiz_view,join_view,player_logout_view,adminpage,pc_state_api,surprisebox_view,main_page,question_edit
 
 app_name = "Xmas"   # ← ★これが必要
 
@@ -29,6 +29,8 @@ urlpatterns = [
     path("pc/", pc_view, name="pc"),
     path("quiz/", quiz_view, name="quiz"),
     path("admin/", adminpage, name="admin"),
+    path("admin/question/new/", question_edit, name="question_new"),
+    path("admin/question/<int:question_id>/", question_edit, name="question_edit"),
     path("surprisebox/<str:name>/", surprisebox_view, name="surprisebox"),
     path("api/state/", pc_state_api, name="pc_state_api"),
 ]

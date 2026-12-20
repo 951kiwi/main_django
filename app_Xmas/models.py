@@ -1,5 +1,37 @@
 import os
-from django.db import models
+import uuid
+from datetime import timedelta
+
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator, MinValueValidator
+from django.db import models, transaction
+from django.db.models import F, Sum
+from django.db.models.functions import Coalesce
+
+# この名前のPlayerは管理用。TV・得点・順位には出さない
+ADMIN_PLAYER_NAME = "admin"
+
+# 動画問題で「出題」を押してから動画が始まるまでの秒数（TVの読み込み時間を兼ねる）
+VIDEO_LEAD_SECONDS = 3
+
+VIDEO_EXTENSIONS = ["mp4", "webm", "m4v", "mov"]
+
+
+def question_video_path(instance, filename):
+    # ファイル名から答えがわからないようにランダムな名前で保存する
+    return f"xmas/questions/{uuid.uuid4().hex}{os.path.splitext(filename)[1].lower()}"
+
+
+class PlayerQuerySet(models.QuerySet):
+    def participants(self):
+        return self.exclude(name=ADMIN_PLAYER_NAME)
+
+    def with_score(self):
+        """合計得点 = クイズで得た点 + 手動調整"""
+        return self.annotate(
+            score=F("adjustment") + Coalesce(Sum("answer__points"), 0)
+        ).order_by("-score", "id")
+
 
 # Create your models here.
 class Player(models.Model):
@@ -10,6 +42,10 @@ class Player(models.Model):
         null=True
     )
     joined_at = models.DateTimeField(auto_now_add=True)
+    adjustment = models.IntegerField("手動調整", default=0)
+
+    objects = PlayerQuerySet.as_manager()
+
     def save(self, *args, **kwargs):
     # 既存データがある場合
         if self.pk:
@@ -45,7 +81,58 @@ class Question(models.Model):
         choices=[('A','A'),('B','B'),('C','C'),('D','D')]
     )
 
-    time_limit = models.PositiveIntegerField(default=10)  # ← 秒数
+    time_limit = models.PositiveIntegerField(
+        "回答時間（秒）", default=10, validators=[MinValueValidator(1)]
+    )
+
+    # 正解者に早い順で入る点
+    points_1st = models.PositiveIntegerField("1位", default=10)
+    points_2nd = models.PositiveIntegerField("2位", default=5)
+    points_3rd = models.PositiveIntegerField("3位", default=3)
+    points_other = models.PositiveIntegerField("4位以下の正解者", default=1)
+
+    # 動画問題（videoがあれば 動画 → 回答 → 答えの動画 → 正解発表 の流れになる）
+    video = models.FileField(
+        "問題の動画", upload_to=question_video_path, blank=True,
+        validators=[FileExtensionValidator(VIDEO_EXTENSIONS)],
+    )
+    video_seconds = models.PositiveIntegerField(
+        "動画を見せる秒数", null=True, blank=True, validators=[MinValueValidator(1)],
+        help_text="この秒数で止めて回答に移ります",
+    )
+    answer_video = models.FileField(
+        "答えの動画", upload_to=question_video_path, blank=True,
+        validators=[FileExtensionValidator(VIDEO_EXTENSIONS)],
+        help_text="空なら、問題の動画の続きを流します",
+    )
+
+    VIDEO_FIELDS = ("video", "answer_video")
+
+    def clean(self):
+        if self.video and not self.video_seconds:
+            raise ValidationError({"video_seconds": "動画を見せる秒数を入力してください"})
+
+    def save(self, *args, **kwargs):
+        old = Question.objects.filter(pk=self.pk).first() if self.pk else None
+        super().save(*args, **kwargs)
+        if old:
+            for name in self.VIDEO_FIELDS:
+                old_file = getattr(old, name)
+                if old_file and old_file.name != getattr(self, name).name:
+                    old_file.storage.delete(old_file.name)
+
+    def delete(self, *args, **kwargs):
+        files = [getattr(self, name) for name in self.VIDEO_FIELDS if getattr(self, name)]
+        result = super().delete(*args, **kwargs)
+        for f in files:
+            f.storage.delete(f.name)
+        return result
+
+    def points_for(self, rank):
+        return {1: self.points_1st, 2: self.points_2nd, 3: self.points_3rd}.get(
+            rank, self.points_other
+        )
+
     def __str__(self):
         return self.text[:20]
 
@@ -55,6 +142,14 @@ class Answer(models.Model):
     question = models.ForeignKey(Question, on_delete=models.CASCADE)
     choice = models.CharField(max_length=1)
     answered_at = models.DateTimeField(auto_now_add=True)
+    points = models.PositiveIntegerField(default=0)  # 正解発表のときに確定する
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["player", "question"], name="xmas_one_answer_per_question"
+            )
+        ]
 
 # app_Xmas/models.py
 
@@ -66,8 +161,76 @@ class QuizState(models.Model):
         blank=True
     )
     is_accepting = models.BooleanField(default=False)  # 回答受付中か
-    started_at = models.DateTimeField(null=True, blank=True)  # ← これ
+    started_at = models.DateTimeField(null=True, blank=True)  # 回答開始時刻（動画問題では動画が終わる時刻）
     show_answer = models.BooleanField(default=False)  # ← 正解表示中か
+    show_answer_video = models.BooleanField(default=False)  # 答えの動画を再生中か
+
+    @property
+    def video_starts_at(self):
+        q = self.current_question
+        if not (q and q.video and self.started_at):
+            return None
+        return self.started_at - timedelta(seconds=q.video_seconds or 0)
+
+    @property
+    def ends_at(self):
+        if not (self.current_question and self.started_at):
+            return None
+        return self.started_at + timedelta(seconds=self.current_question.time_limit)
+
+    def phase(self, now):
+        """waiting → (ready → video) → answering → closed → (answer_video) → result"""
+        if not self.current_question:
+            return "waiting"
+        if self.show_answer:
+            return "result"
+        if self.show_answer_video:
+            return "answer_video"
+        if not self.is_accepting or not self.started_at or now >= self.ends_at:
+            return "closed"
+        if now >= self.started_at:
+            return "answering"
+        if self.video_starts_at and now < self.video_starts_at:
+            return "ready"
+        return "video"
+
+    @transaction.atomic
+    def start(self, question, now):
+        # 出し直した問題だけ回答を消す（ほかの問題で得た点は残す）
+        Answer.objects.filter(question=question).delete()
+        self.current_question = question
+        self.started_at = now
+        if question.video:
+            self.started_at += timedelta(
+                seconds=VIDEO_LEAD_SECONDS + (question.video_seconds or 0)
+            )
+        self.is_accepting = True
+        self.show_answer = False
+        self.show_answer_video = False
+        self.save()
+
+    @transaction.atomic
+    def reveal(self):
+        """正解を発表し、正解者に早い順で点を付ける"""
+        self.is_accepting = False
+        self.show_answer = True
+        self.show_answer_video = False
+        self.save()
+        q = self.current_question
+        answers = Answer.objects.filter(question=q).exclude(player__name=ADMIN_PLAYER_NAME)
+        answers.exclude(choice=q.correct).update(points=0)
+        correct = answers.filter(choice=q.correct).order_by("answered_at", "id")
+        for rank, answer in enumerate(correct, 1):
+            answer.points = q.points_for(rank)
+            answer.save(update_fields=["points"])
+
+    def wait(self):
+        self.current_question = None
+        self.started_at = None
+        self.is_accepting = False
+        self.show_answer = False
+        self.show_answer_video = False
+        self.save()
 
 # Create your models here.
 class Link(models.Model):
@@ -78,4 +241,3 @@ class Link(models.Model):
 
     def __str__(self):
         return self.title
-    

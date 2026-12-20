@@ -1,3 +1,188 @@
-from django.test import TestCase
+import shutil
+import tempfile
+from datetime import timedelta
 
-# Create your tests here.
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import Answer, Player, Question, QuizState
+
+MEDIA = tempfile.mkdtemp()
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class XmasQuizTests(TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA, ignore_errors=True)
+
+    def setUp(self):
+        self.admin_player = Player.objects.create(name="admin")
+        self.players = [Player.objects.create(name=f"P{i}") for i in range(1, 6)]
+        self.q = self.make_question()
+        self.state = QuizState.objects.create(id=1)
+        self.state_url = reverse("Xmas:pc_state_api")
+        self.admin_url = reverse("Xmas:admin")
+
+    def make_question(self, **kwargs):
+        return Question.objects.create(**{
+            "text": "Q", "choice_a": "a", "choice_b": "b", "choice_c": "c", "choice_d": "d",
+            "correct": "B", "points_1st": 10, "points_2nd": 5, "points_3rd": 3,
+            "points_other": 1, **kwargs,
+        })
+
+    def login_staff(self):
+        user = get_user_model()(username="staff", is_staff=True, is_superuser=True)
+        user.set_unusable_password()
+        user.save()
+        self.client.force_login(user)
+
+    def join(self, name):
+        return self.client.post(reverse("Xmas:join"), {"name": name})
+
+    def answer(self, choice):
+        return self.client.post(reverse("Xmas:quiz"), {"choice": choice})
+
+    def scores(self):
+        return {p["name"]: p["score"] for p in self.client.get(self.state_url).json()["players"]}
+
+    # ----- join -----
+    def test_join_known_name(self):
+        self.assertRedirects(self.join(" P1　"), reverse("Xmas:quiz"))
+
+    def test_join_failure_shows_error(self):
+        self.assertContains(self.join("だれか"), "「だれか」は登録されていません")
+        self.assertContains(self.join("  "), "名前を入力してください")
+
+    def test_join_duplicate_name_does_not_crash(self):
+        Player.objects.create(name="P1")
+        self.assertEqual(self.join("P1").status_code, 302)
+
+    def test_deleted_player_returns_to_join(self):
+        self.join("P1")
+        self.players[0].delete()
+        self.assertRedirects(self.client.get(reverse("Xmas:quiz")), reverse("Xmas:join"))
+
+    # ----- 得点 -----
+    def test_points_by_speed_and_admin_excluded(self):
+        self.state.start(self.q, timezone.now())
+        base = timezone.now()
+        order = [(self.admin_player, "B"), (self.players[2], "A"), (self.players[1], "B"),
+                 (self.players[0], "B"), (self.players[3], "B"), (self.players[4], "B")]
+        for i, (player, choice) in enumerate(order):
+            a = Answer.objects.create(player=player, question=self.q, choice=choice)
+            Answer.objects.filter(id=a.id).update(answered_at=base + timedelta(seconds=i))
+        self.state.reveal()
+        self.state.reveal()  # 2回押しても増えない
+        self.assertEqual(self.scores(), {"P2": 10, "P1": 5, "P4": 3, "P5": 1, "P3": 0})
+
+    def test_scores_add_up_and_replay_only_cancels_that_question(self):
+        second = self.make_question(points_1st=20)
+        for q in (self.q, second):
+            self.state.start(q, timezone.now())
+            Answer.objects.create(player=self.players[0], question=q, choice="B")
+            self.state.reveal()
+        self.state.wait()
+        self.assertEqual(self.scores()["P1"], 30)
+        self.state.start(self.q, timezone.now())
+        self.assertEqual(self.scores()["P1"], 20)
+
+    # ----- 状態API -----
+    def test_correct_answer_hidden_until_reveal(self):
+        self.join("P1")
+        self.state.start(self.q, timezone.now())
+        self.answer("B")
+        data = self.client.get(self.state_url).json()
+        self.assertEqual(data["phase"], "answering")
+        self.assertEqual(data["me"]["choice"], "B")
+        self.assertNotIn("correct", data["question"])
+        self.assertFalse({"choice", "is_correct", "points"} & set(data["players"][0]))
+        self.state.refresh_from_db()
+        self.state.reveal()
+        data = self.client.get(self.state_url).json()
+        self.assertEqual(data["question"]["correct"], "B")
+
+    def test_pages_work_without_state(self):
+        QuizState.objects.all().delete()
+        self.assertEqual(self.client.get(reverse("Xmas:pc")).status_code, 200)
+        self.assertEqual(self.client.get(self.state_url).json()["phase"], "waiting")
+
+    # ----- 回答 -----
+    def test_answer_rules(self):
+        self.assertEqual(self.answer("B").status_code, 403)
+        self.join("P1")
+        self.assertEqual(self.answer("B").status_code, 409)
+        self.state.start(self.q, timezone.now())
+        self.assertEqual(self.answer("Z").status_code, 400)
+        self.assertEqual(self.answer("A").json(), {"choice": "A"})
+        self.assertEqual(self.answer("B").json(), {"choice": "A"})  # 最初の回答が有効
+        QuizState.objects.update(started_at=timezone.now() - timedelta(seconds=60))
+        self.join("P2")
+        self.assertEqual(self.answer("B").status_code, 409)
+
+    # ----- 動画 -----
+    def test_video_phases(self):
+        q = self.make_question(
+            video=SimpleUploadedFile("kotae.mp4", b"x"), video_seconds=5, time_limit=10
+        )
+        self.assertNotIn("kotae", q.video.name)
+        now = timezone.now()
+        self.state.start(q, now)
+        at = lambda s: self.state.phase(now + timedelta(seconds=s))
+        self.assertEqual([at(0), at(4), at(9), at(19)], ["ready", "video", "answering", "closed"])
+        data = self.client.get(self.state_url).json()
+        self.assertNotIn("choices", data["question"])
+        self.join("P1")
+        self.assertEqual(self.answer("B").status_code, 409)
+
+    # ----- 設定画面 -----
+    def test_admin_requires_staff(self):
+        for url in (self.admin_url, reverse("Xmas:question_new")):
+            self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.post(self.admin_url, {"action": "add_player", "name": "X"})
+        self.assertFalse(Player.objects.filter(name="X").exists())
+
+    def test_admin_flow(self):
+        self.login_staff()
+        post = lambda **data: self.client.post(self.admin_url, data)
+        post(action="add_player", name="新人")
+        post(action="add_player", name="新人")
+        self.assertEqual(Player.objects.filter(name="新人").count(), 1)
+        post(action="adjust", player_id=self.players[0].id, diff=5)
+        post(action="adjust", player_id=self.players[0].id, diff=-1)
+        self.assertEqual(self.scores()["P1"], 4)
+        phase = lambda: self.client.get(self.state_url).json()["phase"]
+        for action, expected in [("start", "answering"), ("close", "closed"),
+                                 ("answer_video", "answer_video"), ("reveal", "result"),
+                                 ("wait", "waiting")]:
+            post(action=action, question_id=self.q.id)
+            self.assertEqual(phase(), expected)
+        post(action="reveal")  # 問題がないときに押しても落ちない
+        self.assertEqual(self.client.get(self.admin_url).status_code, 200)
+        post(action="reset_scores")
+        self.assertEqual(set(self.scores().values()), {0})
+
+    def test_question_form(self):
+        self.login_staff()
+        data = {"text": "動画の問題", "choice_a": "1", "choice_b": "2", "choice_c": "3",
+                "choice_d": "4", "correct": "A", "time_limit": 10, "points_1st": 30,
+                "points_2nd": 20, "points_3rd": 10, "points_other": 0}
+        url = reverse("Xmas:question_new")
+        response = self.client.post(url, {**data, "video": SimpleUploadedFile("a.mp4", b"x")})
+        self.assertContains(response, "動画を見せる秒数を入力してください")
+        response = self.client.post(url, {**data, "video": SimpleUploadedFile("a.html", b"x"), "video_seconds": 3})
+        self.assertEqual(response.status_code, 200)
+        self.client.post(url, {**data, "video": SimpleUploadedFile("a.mp4", b"x"), "video_seconds": 3})
+        q = Question.objects.get(text="動画の問題")
+        self.assertEqual((q.points_1st, q.video_seconds), (30, 3))
+
+        storage, old = q.video.storage, q.video.name
+        edit = reverse("Xmas:question_edit", args=[q.id])
+        self.client.post(edit, {**data, "video": SimpleUploadedFile("b.mp4", b"y"), "video_seconds": 3})
+        q.refresh_from_db()
+        self.assertFalse(storage.exists(old))
+        self.assertTrue(storage.exists(q.video.name))
