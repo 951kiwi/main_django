@@ -1,326 +1,388 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>Quiz PC</title>
-
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>クリスマスクイズ TV</title>
+<link rel="stylesheet" href="{% static 'bingo/css/spotify-screensaver.css' %}?v=20261206-5">
 <style>
+[hidden] { display: none !important; }
+html { font-size: clamp(9px, 0.84vw, 32px); }  /* 1920pxのTVで約16px。全体が画面幅に比例する */
 body {
-  font-family: sans-serif;
-  background: #f5f5f5;
-  padding: 20px;
-  margin-top: 100px;
-}
-
-
-h1 {
-  text-align: center;
-}
-
-/* 問題エリア */
-.question-box {
-  background: #fff;
-  border-radius: 12px;
-  padding: 30px;
-  max-width: 900px;
-  margin: 0 auto 20px auto;
-}
-
-/* 選択肢 */
-.choices {
-  max-width: 900px;
-  margin: 0 auto;
+  margin: 0;
+  height: 100vh;
+  padding: 1.5rem 2rem;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 15px;
-}
-
-.choice {
-  border: 4px solid #999;
-  border-radius: 12px;
-  padding: 25px;
-  font-size: 24px;
-  text-align: center;
-  background: #fafafa;
-}
-
-/* 正解強調 */
-.choice.correct {
-  border-color: gold;
-  background: #fff6c5;
-}
-
-/* タイマー */
-.timer-area {
-  max-width: 900px;
-  margin: 25px auto;
-}
-
-.timer-text {
-  font-size: 24px;
-  text-align: center;
-  margin-bottom: 10px;
-}
-
-.progress-outer {
-  width: 100%;
-  height: 22px;
-  background: #ddd;
-  border-radius: 12px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 1.25rem;
   overflow: hidden;
+  font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Segoe UI", sans-serif;
+  background: linear-gradient(180deg, #0b1d3a, #12325c);
+  color: #fff;
 }
 
-.progress-inner {
-  height: 100%;
-  width: 0%;
-  background: #2ecc71;
-  transition: width 0.4s linear;
-}
+/* ===== 上段: Spotify・段階・配点 ===== */
+.top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2rem; min-height: 8.5rem; }
+.music-card { zoom: 1.35; width: 300px; box-shadow: none; }
+#phase { font-size: 2.6rem; font-weight: bold; }
+.top-right { justify-self: end; text-align: right; }
+#points { font-size: 1.6rem; font-weight: bold; color: #ffd166; }
+#sound { margin-top: 0.5rem; padding: 0.6rem 1.2rem; border: 2px solid #fff; border-radius: 0.6rem; background: none; color: #fff; font: inherit; font-size: 1.2rem; cursor: pointer; }
 
-/* プレイヤー */
-.player-area {
-  position: fixed;
-  bottom: 20px;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.player {
-  width: 130px;
-  height: 80px;
-  border-radius: 12px;
+/* ===== 中段 ===== */
+#stage { display: flex; flex-direction: column; gap: 1.25rem; min-height: 0; }
+#question { margin: 0; font-size: 3rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+#body { flex: 1; display: flex; gap: 2rem; min-height: 0; }
+#video-box { flex: 1; min-width: 0; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
+#video { width: 100%; height: 100%; object-fit: contain; }
+#countdown { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #0b1d3a; font-size: 14rem; font-weight: bold; }
+#video-error { position: absolute; padding: 1.5rem 2rem; border-radius: 1rem; background: #a02417; font-size: 1.8rem; }
+#choices { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 1.25rem; }
+#body.with-video #choices { grid-template-columns: 1fr; gap: 0.8rem; }
+.choice {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  font-size: 18px;
-}
-
-/* 状態 */
-.waiting {
-  border: 3px solid #3498db;
-  color: #3498db;
-}
-
-.answered {
-  background: #bdc3c7;
-  color: #2c3e50;
-}
-
-.correct-player {
-  background: #3498db;
-  color: white;
-}
-
-.wrong-player {
-  background: #e74c3c;
-  color: white;
-}
-
-.finished {
-  color: red;
+  gap: 1.5rem;
+  min-width: 0;
+  padding: 1rem 2rem;
+  border: 0.5rem solid transparent;
+  border-radius: 1.4rem;
+  font-size: 2.3rem;
   font-weight: bold;
 }
-.confetti {
-  position: fixed;
-  width: 8px;
-  height: 14px;
-  pointer-events: none;
-  z-index: 9999;
-  opacity: 0.9;
-  animation: confetti-fall 2.8s cubic-bezier(.25,.6,.25,1) forwards;
-}
+#body.with-video .choice { font-size: 1.9rem; }
+.choice b { font-size: 3.2rem; }
+.choice span { min-width: 0; overflow-wrap: anywhere; }
+#A { background: #b83227; } #B { background: #1f6fb2; } #C { background: #8a5a00; } #D { background: #1d7a46; }
+#choices.revealed .choice { opacity: 0.3; }
+#choices.revealed .choice.correct { opacity: 1; border-color: #ffd166; }
 
-@keyframes confetti-fall {
-  0% {
-    transform: translate(0, 0) rotate(0deg);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--dx), var(--dy)) rotate(1080deg);
-    opacity: 0;
-  }
-}
+#timer { display: flex; align-items: center; gap: 1.5rem; }
+#time-left { min-width: 4.5rem; text-align: right; font-size: 3.4rem; font-weight: bold; line-height: 1; font-variant-numeric: tabular-nums; }
+.bar { flex: 1; height: 1.4rem; border-radius: 0.7rem; background: #ffffff30; overflow: hidden; }
+#bar-fill { height: 100%; background: #35c777; }
+#bar-fill.danger { background: #ff6b5b; }
 
+/* ===== 下段: 参加者の得点 ===== */
+#players { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.9rem; min-height: 0; }
+.player {
+  min-width: 11rem;
+  max-width: 18rem;
+  padding: 0.7rem 1.1rem;
+  border: 0.25rem solid transparent;
+  border-radius: 1rem;
+  background: #fff;
+  color: #22303f;
+  text-align: center;
+}
+.player .name { font-size: 1.5rem; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player .score { font-size: 2.1rem; font-weight: bold; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.player .note { min-height: 1.5rem; font-size: 1.15rem; font-weight: bold; }
+.player.answered { background: #ffd166; }
+.player.correct-player { background: #1d7a46; border-color: #ffd166; color: #fff; }
+.player.wrong-player { background: #6b7a8a; color: #fff; }
+
+/* 待機中は得点表を大きく出す */
+body.waiting { grid-template-rows: auto auto minmax(0, 1fr); }
+body.waiting #players { align-content: center; gap: 1.6rem; }
+body.waiting .player { min-width: 19rem; max-width: 26rem; padding: 1.6rem; }
+body.waiting .player .name { font-size: 2.4rem; }
+body.waiting .player .score { font-size: 4rem; }
+body.waiting .player .note { font-size: 1.6rem; }
+#empty { font-size: 1.8rem; }
+
+.confetti { position: fixed; width: 8px; height: 14px; pointer-events: none; z-index: 9999; animation: confetti-fall 2.8s cubic-bezier(.25,.6,.25,1) forwards; }
+@keyframes confetti-fall { to { transform: translate(var(--dx), var(--dy)) rotate(1080deg); opacity: 0; } }
 </style>
 </head>
+<body class="waiting">
 
-<body>
-
-<div class="question-box">
-  <h1 id="question">問題待機中</h1>
-</div>
-
-<div class="choices" id="choices" style="display:none;">
-  <div class="choice" id="A"></div>
-  <div class="choice" id="B"></div>
-  <div class="choice" id="C"></div>
-  <div class="choice" id="D"></div>
-</div>
-
-<div class="timer-area" id="timer-area" style="display:none;">
-  <div class="timer-text">
-    残り <span id="time-left">--</span> 秒
-    <span id="finish-text" class="finished" style="display:none;">終了</span>
+<div class="top">
+  <section class="music-card" aria-label="Spotify再生中の曲">
+    <div class="music-art-wrap" id="music-art-wrap">
+      <div class="music-art-placeholder" id="music-art-placeholder">♫</div>
+      <img id="music-art" class="music-art" alt="アルバムアートワーク" hidden>
+    </div>
+    <div class="music-info">
+      <div class="music-status-row">
+        <span id="spotify-auth-status" class="spotify-auth-status {% if spotify_connected %}is-connected{% else %}is-disconnected{% endif %}">{% if spotify_connected %}SPOTIFY 接続中{% else %}SPOTIFY 未認証{% endif %}</span>
+        <span id="music-state" class="music-state">CONNECT</span>
+        {% if spotify_configured %}<a id="spotify-connect" class="spotify-connect" href="{% url 'app_bingo:spotify_connect' %}" target="_blank" rel="noopener noreferrer">{% if spotify_connected %}再認証{% else %}接続{% endif %}</a>{% endif %}
+      </div>
+      <div class="music-marquee music-track" id="music-track-wrap"><span id="music-track">Spotifyと接続してください</span></div>
+      <div class="music-marquee music-artist" id="music-artist-wrap"><span id="music-artist"></span></div>
+      <div class="music-time-row"><span id="music-time">0:00 / 0:00</span></div>
+      <div class="music-progress"><span id="music-progress-fill"></span></div>
+      <div id="music-message" class="music-message"></div>
+    </div>
+  </section>
+  <div id="phase">🎄 クリスマスクイズ</div>
+  <div class="top-right">
+    <div id="points"></div>
+    <button type="button" id="sound">🔈 クリックで動画の音を有効にする</button>
   </div>
+</div>
 
-  <div class="progress-outer">
-    <div class="progress-inner" id="progress-bar"></div>
+<div id="stage">
+  <h1 id="question">次の問題を待っています</h1>
+  <div id="body" hidden>
+    <div id="video-box" hidden>
+      <video id="video" playsinline></video>
+      <div id="countdown" hidden></div>
+      <div id="video-error" hidden>動画を読み込めませんでした</div>
+    </div>
+    <div id="choices" hidden>
+      {% for c in "ABCD" %}<div class="choice" id="{{ c }}"><b>{{ c }}</b><span></span></div>{% endfor %}
+    </div>
+  </div>
+  <div id="timer" hidden>
+    <div id="time-left">--</div>
+    <div class="bar"><div id="bar-fill"></div></div>
   </div>
 </div>
 
-<div class="player-area" id="players"></div>
+<div id="players"></div>
 
 <script>
+const STATE_URL = "{% url 'Xmas:pc_state_api' %}";
+const PHASE_LABEL = {
+  waiting: "🎄 クリスマスクイズ", ready: "📺 動画が始まります", video: "📺 動画を見てね",
+  answering: "✏️ 回答タイム", closed: "✋ 回答終了", answer_video: "🎬 答えの動画", result: "🎉 正解発表"
+};
+const $ = id => document.getElementById(id);
+const video = $("video");
+
+let state = null;
 let serverOffset = 0;
-let endsAt = null;
-let totalTime = 1;
-let currentQuestionId = null;
-let confettiFired = false;
+let fetching = false;
+let confettiRound = null;
 
-/* ===== 状態取得 ===== */
-async function fetchState() {
-  const res = await fetch("/Xmas/api/state/");
-  const data = await res.json();
+const serverTime = () => Date.now() + serverOffset;
+const until = iso => new Date(iso) - serverTime();
 
-  const questionEl = document.getElementById("question");
-  const choicesEl = document.getElementById("choices");
-  const timerEl = document.getElementById("timer-area");
-  const playersEl = document.getElementById("players");
+/* ===== 動画 =====
+   先に全部読み込んでから使う（サーバーが部分読み込みに対応していなくても、途中から再生できる） */
+let loadedUrl = null;
+let loading = null;
+let cueDone = null;
+let stopAt = null;
 
-  playersEl.innerHTML = "";
-
-  /* ===== 問題待機中 ===== */
-  if (data.status !== "ok" || !data.question ) {
-    questionEl.textContent = "問題待機中";
-    choicesEl.style.display = "none";
-    timerEl.style.display = "none";
-  }
-  if(!data.accepting){
-    endsAt = null;
-  }
-  else{
-    /* ===== サーバー時間同期 ===== */
-    const serverNow = new Date(data.server_now).getTime();
-    serverOffset = serverNow - Date.now();
-    endsAt = new Date(data.ends_at).getTime();
-
-    /* ===== 問題切替 ===== */
-    if (currentQuestionId !== data.question.id) {
-      currentQuestionId = data.question.id;
-      totalTime = Math.max(
-        1,
-        Math.ceil((endsAt - serverNow) / 1000)
-      );
-    }
-    
-    /* ===== 表示 ===== */
-    choicesEl.style.display = "grid";
-    timerEl.style.display = "block";
-  }
-    if (!data.show_answer) {
-      confettiFired = false;
-    }
-  
-  questionEl.textContent = data.question.text;
-
-  
-
-  ["A","B","C","D"].forEach(k => {
-    const el = document.getElementById(k);
-    el.textContent = data.question.choices[k];
-    el.classList.remove("correct");
-  });
-
-  /* ===== 正解表示 ===== */
-  if (data.show_answer) {
-    document.getElementById(data.question.correct).classList.add("correct");
-  }
-
-  /* ===== プレイヤー ===== */
-  if (data.players) {
-    data.players.forEach(p => {
-      const div = document.createElement("div");
-      div.textContent = p.name;
-
-      if (data.show_answer) {
-        div.className = "player " + (p.is_correct ? "correct-player" : "wrong-player");
-        // 🎉 正解者からクラッカー
-        if (p.is_correct && !confettiFired) {
-          setTimeout(() => fireConfettiFrom(div), 100);
-        }
-
-      } else if(p.answered){
-        div.className = "player answered";
-      }
-      else {
-        div.className = "player waiting";
-      }
-      playersEl.appendChild(div);
+function loadVideo(url) {
+  if (loadedUrl === url) return loading;
+  loadedUrl = url;
+  stopAt = null;
+  $("video-error").hidden = true;
+  loading = (async () => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status);
+    const blob = await res.blob();
+    if (loadedUrl !== url) return false;
+    if (video.src) URL.revokeObjectURL(video.src);
+    await new Promise((resolve, reject) => {
+      video.onloadeddata = resolve;
+      video.onerror = () => reject(new Error("再生できない形式です"));
+      video.src = URL.createObjectURL(blob);
     });
-    // 全員処理後にフラグON
-    if (data.show_answer) {
-      confettiFired = true;
+    return loadedUrl === url;
+  })().catch(e => {
+    console.error("動画の読み込みに失敗", e);
+    if (loadedUrl === url) { $("video-error").hidden = false; }
+    return false;
+  });
+  return loading;
+}
+
+async function play() {
+  try {
+    video.muted = false;
+    await video.play();
+  } catch (e) {
+    // まだ画面がクリックされていないと音つき再生は止められるので、無音で流す
+    video.muted = true;
+    video.play().catch(err => console.error(err));
+  }
+}
+
+/* 段階ごとに1回だけ動画を操作する */
+async function cueVideo(data) {
+  const q = data.question;
+  if (!q || !(q.video || q.has_answer_video)) {
+    video.pause();
+    cueDone = null;
+    return;
+  }
+  const step = ["answering", "closed"].includes(data.phase) ? "hold" : data.phase;
+  const cue = `${step}|${q.id}|${step === "hold" ? "" : data.answer_starts_at}`;
+  if (cue === cueDone) return;
+  cueDone = cue;
+
+  const inAnswer = step === "answer_video" || step === "result";
+  const url = inAnswer ? (q.answer_video || q.video) : q.video;
+  if (!url) { video.pause(); return; }
+  const ok = await loadVideo(url);
+  if (!ok || cueDone !== cue) return;
+
+  if (step === "ready") {
+    video.pause();
+    video.currentTime = 0;
+  } else if (step === "video") {
+    const elapsed = -until(data.video_starts_at) / 1000;
+    if (elapsed > 1) video.currentTime = elapsed;  // 途中で画面を開いたとき
+    stopAt = q.video_seconds;
+    play();
+  } else if (step === "hold") {
+    video.pause();
+    if (Math.abs(video.currentTime - q.video_seconds) > 1) video.currentTime = q.video_seconds;
+  } else if (step === "answer_video") {
+    stopAt = null;
+    const hasRest = video.duration - q.video_seconds > 0.5;
+    video.currentTime = !q.answer_video && hasRest ? q.video_seconds : 0;
+    play();
+  }
+  // result: 流れている答えの動画はそのまま最後まで流す
+}
+video.addEventListener("timeupdate", () => {
+  if (stopAt !== null && video.currentTime >= stopAt) video.pause();
+});
+
+/* 音つき再生にはブラウザの決まりで一度クリックが必要 */
+function updateSoundButton() {
+  const ready = navigator.userActivation ? navigator.userActivation.hasBeenActive : false;
+  if (ready) { $("sound").hidden = true; video.muted = false; }
+}
+document.addEventListener("click", () => { $("sound").hidden = true; video.muted = false; });
+document.addEventListener("keydown", updateSoundButton);
+
+/* ===== 表示 ===== */
+function render(data) {
+  const q = data.question;
+  const phase = data.phase;
+  const revealed = phase === "result";
+  const hasVideo = !!(q && q.video);
+  const videoOnly = ["ready", "video", "answer_video"].includes(phase);
+
+  document.body.classList.toggle("waiting", !q);
+  $("phase").textContent = PHASE_LABEL[phase];
+  $("question").textContent = q ? q.text : "次の問題を待っています";
+  $("points").textContent = q
+    ? `1位 ${q.points[0]}点 ／ 2位 ${q.points[1]}点 ／ 3位 ${q.points[2]}点 ／ 4位〜 ${q.points[3]}点` : "";
+
+  $("body").hidden = !q;
+  $("video-box").hidden = !(hasVideo || (q && q.has_answer_video));
+  $("countdown").hidden = phase !== "ready";
+  $("choices").hidden = !q || !q.choices || videoOnly;
+  $("body").classList.toggle("with-video", !$("video-box").hidden);
+  $("choices").classList.toggle("revealed", revealed);
+  if (q && q.choices) {
+    for (const k of ["A", "B", "C", "D"]) {
+      $(k).querySelector("span").textContent = q.choices[k];
+      $(k).classList.toggle("correct", revealed && k === q.correct);
     }
   }
-  
+  $("timer").hidden = phase !== "answering";
+
+  renderPlayers(data, revealed);
+  cueVideo(data);
 }
 
-/* ===== タイマー描画 ===== */
-function updateTimer() {
-  if (!endsAt) return;
+function renderPlayers(data, revealed) {
+  const showNote = !!data.question;
+  const cards = data.players.map(p => {
+    const card = document.createElement("div");
+    card.className = "player";
+    const add = (cls, text) => {
+      const el = document.createElement("div");
+      el.className = cls;
+      el.textContent = text;
+      card.appendChild(el);
+    };
+    let note = `${p.rank}位`;
+    if (revealed) {
+      card.classList.add(p.is_correct ? "correct-player" : "wrong-player");
+      note = p.is_correct ? `${p.order}番目 +${p.points}点` : (p.choice ? `${p.choice} を選択` : "未回答");
+    } else if (showNote && p.answered) {
+      card.classList.add("answered");
+      note = "回答済み";
+    }
+    add("name", p.name);
+    add("score", `${p.score}点`);
+    add("note", note);
+    return card;
+  });
+  if (!cards.length) {
+    const empty = document.createElement("p");
+    empty.id = "empty";
+    empty.textContent = "参加者がまだ登録されていません";
+    cards.push(empty);
+  }
+  $("players").replaceChildren(...cards);
 
-  const now = Date.now() + serverOffset;
-  const remaining = Math.max(0, Math.ceil((endsAt - now) / 1000));
-
-  document.getElementById("time-left").textContent = remaining;
-
-  const percent = Math.max(0, (remaining / totalTime) * 100);
-  document.getElementById("progress-bar").style.width = percent + "%";
-
-  document.getElementById("finish-text").style.display =
-    remaining === 0 ? "inline" : "none";
+  const round = revealed ? `${data.question.id}|${data.answer_starts_at}` : null;
+  if (round && round !== confettiRound) {
+    document.querySelectorAll(".correct-player").forEach(fireConfettiFrom);
+  }
+  confettiRound = round;
 }
 
-/*  ==== クラッカー ====*/
+async function fetchState() {
+  if (fetching) return;
+  fetching = true;
+  try {
+    const res = await fetch(STATE_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    serverOffset = new Date(data.server_now) - Date.now();
+    state = data;
+    render(data);
+  } catch (e) {
+    console.warn("状態を取得できません", e);  // 1秒後にまた読む
+  } finally {
+    fetching = false;
+  }
+}
+
+/* ===== カウントダウン・タイマー ===== */
+function tick() {
+  if (!state) return;
+  let left = null;
+  if (state.phase === "ready") {
+    left = until(state.video_starts_at);
+    $("countdown").textContent = Math.max(1, Math.ceil(left / 1000));
+  } else if (state.phase === "video") {
+    left = until(state.answer_starts_at);
+  } else if (state.phase === "answering") {
+    left = until(state.ends_at);
+    const percent = Math.max(0, Math.min(100, left / state.question.time_limit / 10));
+    $("time-left").textContent = Math.max(0, Math.ceil(left / 1000));
+    $("bar-fill").style.width = percent + "%";
+    $("bar-fill").classList.toggle("danger", left <= 3000);
+  }
+  if (left !== null && left <= 0) fetchState();  // 段階が変わる時刻になったらすぐ読み直す
+}
+
+/* ===== クラッカー ===== */
 function fireConfettiFrom(element) {
   const rect = element.getBoundingClientRect();
-  const x = rect.left + rect.width / 2;
-  const y = rect.top + rect.height / 2;
-
   const colors = ["#f1c40f", "#e67e22", "#e74c3c", "#3498db", "#2ecc71"];
-
   for (let i = 0; i < 120; i++) {
-    const confetti = document.createElement("div");
-    confetti.className = "confetti";
-
-    const color = colors[Math.floor(Math.random() * colors.length)];
-    confetti.style.background = color;
-
-    const dx = (Math.random() - 0.5) * 400 + "px";
-    const dy = -(Math.random() * (-200 - 200) + 200) + "px";
-
-    confetti.style.left = x + "px";
-    confetti.style.top = y + "px";
-    confetti.style.setProperty("--dx", dx);
-    confetti.style.setProperty("--dy", dy);
-
-    document.body.appendChild(confetti);
-
-    setTimeout(() => confetti.remove(), 4500);
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.style.background = colors[i % colors.length];
+    c.style.left = rect.left + rect.width / 2 + "px";
+    c.style.top = rect.top + rect.height / 2 + "px";
+    c.style.setProperty("--dx", (Math.random() - 0.5) * 500 + "px");
+    c.style.setProperty("--dy", (Math.random() - 0.75) * 500 + "px");
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 3000);
   }
 }
 
-/* ===== 実行 ===== */
-setInterval(fetchState, 1000);   // 状態同期
-setInterval(updateTimer, 100);   // 表示更新
-
+updateSoundButton();
+setInterval(fetchState, 1000);
+setInterval(tick, 100);
 fetchState();
 </script>
-
-
+<script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
+<script src="{% static 'bingo/js/spotify-screensaver.js' %}?v=20261213-2" defer></script>
 </body>
 </html>

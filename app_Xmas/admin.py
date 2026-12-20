@@ -17,7 +17,7 @@ class DataAdmin(admin.ModelAdmin):
 
 @admin.register(Player)
 class PlayerAdmin(admin.ModelAdmin):
-    list_display = ("id", "name", "photo_preview")
+    list_display = ("id", "name", "adjustment", "photo_preview")
     readonly_fields = ("photo_preview",)
 
     def photo_preview(self, obj):
@@ -33,7 +33,7 @@ class PlayerAdmin(admin.ModelAdmin):
 
 @admin.register(Answer)
 class AnswerAdmin(admin.ModelAdmin):
-    list_display = ("player", "question", "choice")
+    list_display = ("player", "question", "choice", "points")
     list_filter = ("question",)
 
 

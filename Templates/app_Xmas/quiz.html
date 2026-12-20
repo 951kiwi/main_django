@@ -1,256 +1,256 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-
-<title>Quiz</title>
-
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>クリスマスクイズ</title>
 <style>
-/* ===== 全体 ===== */
-html, body {
-  height: 100%;
-  overflow: hidden;   /* ← スクロール禁止 */
-  touch-action: manipulation;
-}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
-  font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif;
-  background: linear-gradient(135deg, #2c3e50, #34495e);
   min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Segoe UI", sans-serif;
+  background: #0b1d3a;
+  color: #fff;
+  touch-action: manipulation;
+}
+/* 残り3秒の点滅 */
+body.flash { animation: flash-bg 0.4s alternate infinite; }
+@keyframes flash-bg { from { background: #a02417; } to { background: #0b1d3a; } }
+
+header {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #12325c;
 }
+#my-name { flex: 1; min-width: 0; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#my-score { font-weight: bold; font-variant-numeric: tabular-nums; white-space: nowrap; }
+header a { padding: 12px 0; color: #cfe0f5; font-size: 13px; white-space: nowrap; }
 
-/* ===== 点滅 ===== */
-body.flash {
-  animation: flash-bg 0.4s alternate infinite;
-}
-@keyframes flash-bg {
-  from { background: #e74c3c; }
-  to   { background: #34495e; }
-}
-
-/* ===== カード ===== */
-.card {
-  background: #fff;
-  border-radius: 18px;
-  padding: 28px;
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  max-width: 520px;
-  box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
 }
+#question { margin: 0 0 16px; font-size: 21px; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
 
-/* ===== 待機 ===== */
-#wait-screen {
-  text-align: center;
-}
-#wait-screen h1 {
-  font-size: 26px;
-}
-#wait-screen p {
-  color: #666;
-}
+/* 待機・動画中・結果のお知らせ */
+#notice { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+#notice-icon { font-size: 60px; line-height: 1; }
+#notice-title { margin: 18px 0 8px; font-size: 27px; }
+#notice-text { margin: 0; font-size: 17px; line-height: 1.6; color: #cfe0f5; overflow-wrap: anywhere; }
+#notice-points { margin-top: 14px; font-size: 46px; font-weight: bold; color: #ffd166; }
 
-/* ===== 問題 ===== */
-#question {
-  font-size: 22px;
-  text-align: center;
-  margin-bottom: 22px;
-}
-
-/* ===== 選択肢 ===== */
-.choices {
-  display: grid;
+/* 選択肢 */
+#answer-area { flex: 1; display: flex; flex-direction: column; }
+#choices { flex: 1; display: grid; grid-auto-rows: 1fr; gap: 12px; max-height: 480px; }
+.choice {
+  display: flex;
+  align-items: center;
   gap: 14px;
-}
-
-.choice-btn {
-  padding: 18px;
-  font-size: 18px;
-  border-radius: 12px;
-  border: 3px solid #bbb;
-  background: #f8f8f8;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.choice-btn:hover {
-  background: #eee;
-}
-
-.choice-btn.selected {
-  background: #3498db;
+  min-height: 72px;
+  padding: 12px 16px;
+  border: 4px solid transparent;
+  border-radius: 16px;
   color: #fff;
-  border-color: #3498db;
-}
-
-.choice-btn.disabled {
-  pointer-events: none;
-  opacity: 0.6;
-}
-
-/* ===== タイマー ===== */
-.timer {
-  margin-top: 18px;
-  text-align: center;
-  font-size: 18px;
-}
-
-.timer.danger {
-  color: #e74c3c;
+  font: inherit;
+  font-size: 19px;
   font-weight: bold;
-  animation: pulse 0.6s infinite;
+  text-align: left;
 }
+.choice b { font-size: 26px; }
+.choice span { min-width: 0; overflow-wrap: anywhere; }
+.choice[data-choice="A"] { background: #b83227; }
+.choice[data-choice="B"] { background: #1f6fb2; }
+.choice[data-choice="C"] { background: #8a5a00; }
+.choice[data-choice="D"] { background: #1d7a46; }
+.choice:disabled { opacity: 0.35; }
+.choice.selected { opacity: 1; border-color: #fff; }
 
-@keyframes pulse {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.1); }
-  100% { transform: scale(1); }
-}
+#timer { margin: 16px 0 0; text-align: center; font-size: 18px; }
+#time-left { font-size: 30px; font-weight: bold; font-variant-numeric: tabular-nums; }
+#timer.danger #time-left { color: #ffd166; }
+#message { min-height: 26px; margin: 8px 0 0; text-align: center; font-weight: bold; color: #ffd166; }
+@media (prefers-reduced-motion: reduce) { body.flash { animation: none; background: #a02417; } }
 </style>
 </head>
-
 <body>
 
-<div class="card">
+<header>
+  <div id="my-name">{{ player.name }}</div>
+  <div id="my-score"></div>
+  <a href="{% url 'Xmas:Xmaslogout' %}">名前を変える</a>
+</header>
 
-  <!-- 待機 -->
-  <div id="wait-screen" style="display:none;">
-    <h1>⏳ 待機中</h1>
-    <p>次の問題を待っています</p>
-  </div>
+<main>
+  <h1 id="question" hidden></h1>
 
-  <!-- クイズ -->
-  <div id="quiz-screen" style="display:none;">
-    <h1 id="question">---</h1>
+  <section id="notice">
+    <div id="notice-icon">⏳</div>
+    <h2 id="notice-title">待機中</h2>
+    <p id="notice-text">次の問題を待っています</p>
+    <div id="notice-points" hidden></div>
+  </section>
 
-    <div class="choices">
-      <button class="choice-btn" data-choice="A" id="btn-A"></button>
-      <button class="choice-btn" data-choice="B" id="btn-B"></button>
-      <button class="choice-btn" data-choice="C" id="btn-C"></button>
-      <button class="choice-btn" data-choice="D" id="btn-D"></button>
+  <section id="answer-area" hidden>
+    <div id="choices">
+      {% for c in "ABCD" %}
+      <button type="button" class="choice" data-choice="{{ c }}"><b>{{ c }}</b><span></span></button>
+      {% endfor %}
     </div>
-
-    <div class="timer" id="timer">
-      残り <span id="time">--</span> 秒
-    </div>
-  </div>
-
-</div>
-
-<form id="answer-form" method="post" style="display:none;">
-  {% csrf_token %}
-  <input type="hidden" name="choice" id="choice-input">
-</form>
+    <p id="timer">残り <span id="time-left">--</span> 秒</p>
+  </section>
+  <p id="message" role="status"></p>
+</main>
 
 <script>
-let answered = false;
-let selectedChoice = null;
-let currentQuestionId = null;
-let flashed = false;
+const STATE_URL = "{% url 'Xmas:pc_state_api' %}";
+const JOIN_URL = "{% url 'Xmas:join' %}";
+const CSRF = "{{ csrf_token }}";
+const $ = id => document.getElementById(id);
+const buttons = [...document.querySelectorAll(".choice")];
 
+let state = null;
 let serverOffset = 0;
-let endsAt = null;
-
-const waitScreen = document.getElementById("wait-screen");
-const quizScreen = document.getElementById("quiz-screen");
-const buttons = document.querySelectorAll(".choice-btn");
-const choiceInput = document.getElementById("choice-input");
-const form = document.getElementById("answer-form");
-const timer = document.getElementById("timer");
-const timeText = document.getElementById("time");
+let round = null;        // 問題と出題時刻の組。同じ問題を出し直しても別の回になる
+let localChoice = null;  // 送信した（送信中の）回答
+let vibrated = false;
+let fetching = false;
 
 /* ===== 回答 ===== */
-buttons.forEach(btn => {
-  btn.addEventListener("click", () => {
-    if (answered) return;
+buttons.forEach(btn => btn.addEventListener("click", async () => {
+  if (localChoice) return;
+  const sentRound = round;
+  localChoice = btn.dataset.choice;
+  $("message").textContent = "送信中…";
+  renderChoices();
 
-    answered = true;
-    selectedChoice = btn.dataset.choice;
-    choiceInput.value = selectedChoice;
-
-    btn.classList.add("selected");
-    buttons.forEach(b => b.classList.add("disabled"));
-
-    fetch(form.action, {
+  let error = null;
+  try {
+    const res = await fetch(location.pathname, {
       method: "POST",
-      body: new FormData(form),
-      headers: { "X-CSRFToken": "{{ csrf_token }}" }
+      headers: { "X-CSRFToken": CSRF },
+      body: new URLSearchParams({ choice: localChoice })
     });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) error = data.error || "送信できませんでした";
+    else if (sentRound === round) localChoice = data.choice;
+  } catch (e) {
+    error = "送信できませんでした。もう一度押してください";
+  }
+  if (sentRound !== round) return;
+  if (error) localChoice = null;
+  $("message").textContent = error || "回答しました！";
+  renderChoices();
+}));
+
+function renderChoices() {
+  buttons.forEach(b => {
+    b.disabled = !!localChoice;
+    b.classList.toggle("selected", b.dataset.choice === localChoice);
   });
-});
+}
 
-/* ===== サーバー状態取得 ===== */
-async function fetchState() {
-  const res = await fetch("/Xmas/api/state/");
-  const data = await res.json();
+function notice(icon, title, text, points) {
+  $("notice-icon").textContent = icon;
+  $("notice-title").textContent = title;
+  $("notice-text").textContent = text;
+  $("notice-points").hidden = !points;
+  $("notice-points").textContent = points || "";
+}
 
-  // 待機
-  if (data.status !== "ok" || !data.accepting || !data.question) {
-    quizScreen.style.display = "none";
-    waitScreen.style.display = "block";
-    document.body.classList.remove("flash");
+/* ===== 状態 ===== */
+function render(data) {
+  if (!data.me) { location.href = JOIN_URL; return; }  // 参加者から外された
+
+  const q = data.question;
+  const newRound = q ? `${q.id}|${data.answer_starts_at}` : null;
+  if (newRound !== round) {
+    round = newRound;
+    localChoice = null;
+    vibrated = false;
+    $("message").textContent = "";
+  }
+  if (data.me.choice) localChoice = data.me.choice;
+
+  const mine = data.players.find(p => p.id === data.me.id);
+  $("my-score").textContent = mine ? `${mine.score}点（${mine.rank}位）` : "";
+
+  const answering = data.phase === "answering";
+  $("question").hidden = !q;
+  if (q) $("question").textContent = q.text;
+  $("answer-area").hidden = !answering;
+  $("notice").hidden = answering;
+
+  if (answering) {
+    buttons.forEach(b => b.querySelector("span").textContent = q.choices[b.dataset.choice]);
+    renderChoices();
     return;
   }
 
-  quizScreen.style.display = "block";
-  waitScreen.style.display = "none";
-
-  // ⭐ サーバー時刻との差分
-  const serverNow = new Date(data.server_now).getTime();
-  serverOffset = serverNow - Date.now();
-  endsAt = new Date(data.ends_at).getTime();
-
-  // 問題切替
-  if (currentQuestionId !== data.question.id) {
-    currentQuestionId = data.question.id;
-    answered = false;
-    selectedChoice = null;
-    flashed = false;
-
-    buttons.forEach(b => b.classList.remove("selected", "disabled"));
-    document.body.classList.remove("flash");
-  }
-
-  document.getElementById("question").textContent = data.question.text;
-  document.getElementById("btn-A").textContent = "A. " + data.question.choices.A;
-  document.getElementById("btn-B").textContent = "B. " + data.question.choices.B;
-  document.getElementById("btn-C").textContent = "C. " + data.question.choices.C;
-  document.getElementById("btn-D").textContent = "D. " + data.question.choices.D;
-}
-
-/* ===== タイマー描画（完全リアルタイム） ===== */
-function updateTimer() {
-  if (!endsAt) return;
-
-  const now = Date.now() + serverOffset;
-  const remaining = Math.max(0, Math.ceil((endsAt - now) / 1000));
-  timeText.textContent = remaining;
-
-  if (remaining <= 3) {
-    timer.classList.add("danger");
-    if (!flashed) {
-      flashed = true;
-      document.body.classList.add("flash");
-      if (navigator.vibrate) {
-        navigator.vibrate([200,100,200,100,200]);
-      }
-    }
+  document.body.classList.remove("flash");
+  $("message").textContent = "";
+  const sent = localChoice ? `あなたの回答は ${localChoice} です` : "今回は未回答です";
+  if (data.phase === "ready" || data.phase === "video") {
+    notice("📺", "TVを見てね", "動画が終わったら回答できます");
+  } else if (data.phase === "closed") {
+    notice("✋", "回答終了", sent);
+  } else if (data.phase === "answer_video") {
+    notice("🎬", "答えはTVで！", sent);
+  } else if (data.phase === "result") {
+    const correct = `正解は ${q.correct}. ${q.choices[q.correct]}`;
+    if (mine && mine.is_correct) notice("🎉", `正解！ ${mine.order}番目`, correct, `+${mine.points}点`);
+    else notice("😢", localChoice ? "ざんねん…" : "時間切れ", correct);
   } else {
-    timer.classList.remove("danger");
-    document.body.classList.remove("flash");
+    notice("⏳", "待機中", "次の問題を待っています");
   }
 }
 
-/* ===== 実行 ===== */
-setInterval(fetchState, 1000);   // 状態同期
-setInterval(updateTimer, 200);   // 表示更新
+async function fetchState() {
+  if (fetching) return;
+  fetching = true;
+  try {
+    const res = await fetch(STATE_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    serverOffset = new Date(data.server_now) - Date.now();
+    state = data;
+    render(data);
+  } catch (e) {
+    console.warn("状態を取得できません", e);  // 1秒後にまた読む
+  } finally {
+    fetching = false;
+  }
+}
 
+/* ===== タイマー ===== */
+function updateTimer() {
+  if (!state || state.phase !== "answering") return;
+  const left = Math.max(0, Math.ceil((new Date(state.ends_at) - Date.now() - serverOffset) / 1000));
+  $("time-left").textContent = left;
+  const danger = left <= 3;
+  $("timer").classList.toggle("danger", danger);
+  document.body.classList.toggle("flash", danger && !localChoice);
+  if (danger && !localChoice && !vibrated) {
+    vibrated = true;
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]);
+  }
+}
+
+setInterval(fetchState, 1000);
+setInterval(updateTimer, 200);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) fetchState(); });
 fetchState();
 </script>
-
-
 </body>
 </html>

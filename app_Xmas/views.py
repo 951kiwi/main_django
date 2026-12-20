@@ -1,225 +1,257 @@
-from .models import Player,Answer,Question,QuizState,Link,Data
-from django.shortcuts import render,redirect,get_object_or_404
-from django.http import JsonResponse
-from django.http import HttpResponse
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
+from django.db.models import Count, F
+from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.http import Http404
+from django.views.decorators.cache import never_cache
 
-# Create your views here.
+from .forms import QuestionForm
+from .models import Answer, Data, Link, Player, Question, QuizState
+
+
+def _current_player(request):
+    player_id = request.session.get("player_id")
+    return Player.objects.filter(id=player_id).first() if player_id else None
+
+
 def join_view(request):
     error = None
+    name = ""
 
     if request.method == "POST":
-        name = request.POST.get("name")
-
-        try:
-            player = Player.objects.get(name=name)
+        name = request.POST.get("name", "").strip()
+        player = Player.objects.filter(name=name).first() if name else None
+        if player:
             request.session["player_id"] = player.id
             return redirect("Xmas:quiz")
-        except Player.DoesNotExist:
-            error = "この名前は登録されていません"
+        error = f"「{name}」は登録されていません" if name else "名前を入力してください"
 
-    return render(request, "app_Xmas/join.html", {
-        "error": error
-    })
+    return render(request, "app_Xmas/join.html", {"error": error, "name": name})
+
 
 def player_logout_view(request):
     request.session.pop("player_id", None)
     return redirect("Xmas:join")
-    
 
+
+@never_cache
 def pc_view(request):
-    state = QuizState.objects.first()
-    question = state.current_question
-
-    players = Player.objects.all()
-
-    answered_player_ids = set(
-        Answer.objects.filter(
-            question=question
-        ).values_list("player_id", flat=True)
-    )
-
-    player_status = [{
-        "name": p.name,
-        "answered": p.id in answered_player_ids
-    } for p in players]
-
+    # Spotifyの接続はbingoのTV画面と同じセッションを使う
     return render(request, "app_Xmas/pc.html", {
-        "question": question,
-        "players": player_status,
-        "accepting": state.is_accepting
+        "spotify_configured": bool(settings.SPOTIFY_CLIENT_ID and settings.SPOTIFY_CLIENT_SECRET),
+        "spotify_connected": bool(request.session.get("spotify_refresh_token")),
     })
 
 
-'''def pc_state_api(request):
-    state = QuizState.objects.first()
-    if not state or not state.current_question:
-        return JsonResponse({"status": "no_question"})
+def _iso(value):
+    return value.isoformat() if value else None
 
-    q = state.current_question
 
-    remaining = q.time_limit
-    if state.started_at:
-        elapsed = (timezone.now() - state.started_at).total_seconds()
-        remaining = max(0, q.time_limit - int(elapsed))
-
-        # ⏱ 0秒になったら自動停止
-        if remaining == 0 and state.is_accepting:
-            state.is_accepting = False
-            state.save()
-
-    players = []
-    for p in Player.objects.all():
-        if(p.name == "admin") : continue
-        ans = Answer.objects.filter(player=p, question=q).first()
-        players.append({
-            "name": p.name,
-            "answered": bool(ans),
-            "choice": ans.choice if ans else None,
-            "is_correct": ans.choice == q.correct if ans else False
-        })
-
-    return JsonResponse({
-        "status": "ok",
-        "remaining": remaining,
-        "accepting": state.is_accepting,
-        "show_answer": state.show_answer,
-        
-        "question": {
-            "id": q.id,
-            "text": q.text,
-            "choices": {
-                "A": q.choice_a,
-                "B": q.choice_b,
-                "C": q.choice_c,
-                "D": q.choice_d,
-            },
-            "correct": q.correct,
-            "time_limit": q.time_limit
-        },
-        "players": players
-    })'''
-
+@never_cache
 def pc_state_api(request):
-    state = QuizState.objects.first()
-    if not state or not state.current_question:
-        return JsonResponse({"status": "no_question"})
-
-    q = state.current_question
+    """TV・スマホ・設定画面が1秒ごとに読む状態。正解は発表まで含めない"""
     now = timezone.now()
+    state = QuizState.objects.select_related("current_question").first()
+    phase = state.phase(now) if state else "waiting"
+    q = state.current_question if state else None
+    revealed = phase == "result"
 
-    # 終了時刻を計算
-    if state.started_at:
-        ends_at = state.started_at + timezone.timedelta(seconds=q.time_limit)
-    else:
-        ends_at = None
+    answers = {a.player_id: a for a in Answer.objects.filter(question=q)} if q else {}
+    correct_order = {}
+    if revealed:
+        ordered = sorted(answers.values(), key=lambda a: (a.answered_at, a.id))
+        correct_order = {a.player_id: a for a in ordered if a.choice == q.correct}
 
-    # ⏱ 時間切れで自動停止
-    if ends_at and now >= ends_at and state.is_accepting:
-        state.is_accepting = False
-        state.save()
-    
     players = []
-    for p in Player.objects.all():
-        if(p.name == "admin") : continue
-        ans = Answer.objects.filter(player=p, question=q).first()
-        players.append({
+    participants = list(Player.objects.participants().with_score())
+    participant_ids = {p.id for p in participants}
+    fastest = [pid for pid in correct_order if pid in participant_ids]
+    for p in participants:
+        answer = answers.get(p.id)
+        item = {
+            "id": p.id,
             "name": p.name,
-            "answered": bool(ans),
-            "choice": ans.choice if ans else None,
-            "is_correct": ans.choice == q.correct if ans else False
-        })
+            "score": p.score,
+            "rank": 1 + sum(other.score > p.score for other in participants),
+            "answered": bool(answer),
+        }
+        if revealed:
+            item.update({
+                "choice": answer.choice if answer else None,
+                "is_correct": p.id in correct_order,
+                "points": answer.points if answer else 0,
+                "order": fastest.index(p.id) + 1 if p.id in fastest else None,
+            })
+        players.append(item)
 
-    return JsonResponse({
-        "status": "ok",
-        "accepting": state.is_accepting,
-        "show_answer": state.show_answer,
-
-        # ⭐ 時刻同期用
+    data = {
+        "status": "ok" if q else "no_question",
+        "phase": phase,
         "server_now": now.isoformat(),
-        "ends_at": ends_at.isoformat() if ends_at else None,
+        "players": players,
+    }
 
-        "question": {
+    me = _current_player(request)
+    if me:
+        data["me"] = {
+            "id": me.id,
+            "name": me.name,
+            "choice": answers[me.id].choice if me.id in answers else None,
+        }
+
+    if q:
+        data.update({
+            "video_starts_at": _iso(state.video_starts_at),
+            "answer_starts_at": _iso(state.started_at),
+            "ends_at": _iso(state.ends_at),
+        })
+        question = {
             "id": q.id,
             "text": q.text,
-            "choices": {
-                "A": q.choice_a,
-                "B": q.choice_b,
-                "C": q.choice_c,
-                "D": q.choice_d,
-            },
-            "correct": q.correct
-        },
-        "players": players
-    })
+            "time_limit": q.time_limit,
+            "points": [q.points_1st, q.points_2nd, q.points_3rd, q.points_other],
+            "video": q.video.url if q.video else None,
+            "video_seconds": q.video_seconds,
+            "has_answer_video": bool(q.answer_video),
+        }
+        # 動画を見ている間は選択肢も見せない
+        if phase not in ("ready", "video"):
+            question["choices"] = {
+                "A": q.choice_a, "B": q.choice_b, "C": q.choice_c, "D": q.choice_d,
+            }
+        if phase in ("answer_video", "result"):
+            question["answer_video"] = q.answer_video.url if q.answer_video else None
+        if revealed:
+            question["correct"] = q.correct
+        data["question"] = question
+
+    return JsonResponse(data)
+
 
 def quiz_view(request):
-    player_id = request.session.get("player_id")
-    if not player_id:
-        return redirect("Xmas:join")
-
-    player = Player.objects.get(id=player_id)
-    state = QuizState.objects.first()
+    player = _current_player(request)
 
     if request.method == "POST":
-        if not state or not state.is_accepting:
-            return HttpResponse(status=204)
+        if not player:
+            return JsonResponse({"error": "もう一度名前を入力してください"}, status=403)
+        choice = request.POST.get("choice")
+        if choice not in ("A", "B", "C", "D"):
+            return JsonResponse({"error": "選択肢が正しくありません"}, status=400)
+        state = QuizState.objects.select_related("current_question").first()
+        if not state or state.phase(timezone.now()) != "answering":
+            return JsonResponse({"error": "回答の受付は終わりました"}, status=409)
+        answer, _ = Answer.objects.get_or_create(
+            player=player, question=state.current_question, defaults={"choice": choice}
+        )
+        return JsonResponse({"choice": answer.choice})
 
-        already_answered = Answer.objects.filter(
-            player=player,
-            question=state.current_question
-        ).exists()
-
-        if not already_answered:
-            Answer.objects.create(
-                player=player,
-                question=state.current_question,
-                choice=request.POST["choice"]
-            )
-
-        return HttpResponse(status=204)  # ← ★重要
-
-    return render(request, "app_Xmas/quiz.html", {
-        "answered": False,
-    })
+    if not player:
+        request.session.pop("player_id", None)
+        return redirect("Xmas:join")
+    return render(request, "app_Xmas/quiz.html", {"player": player})
 
 
+def _control_quiz(request, action, state):
+    """クイズ進行のボタン"""
+    now = timezone.now()
+    if action == "start":
+        state.start(get_object_or_404(Question, id=request.POST.get("question_id")), now)
+    elif action == "wait":
+        state.wait()
+    elif not state.current_question:
+        messages.error(request, "先に問題を出題してください")
+    elif action == "open_answers":
+        # 動画の途中でも回答に進む
+        if state.phase(now) in ("ready", "video"):
+            state.started_at = now
+            state.save()
+    elif action == "close":
+        state.is_accepting = False
+        state.save()
+    elif action == "answer_video":
+        state.is_accepting = False
+        state.show_answer = False
+        state.show_answer_video = True
+        state.save()
+    elif action == "reveal":
+        state.reveal()
+
+
+def _change_settings(request, action):
+    """参加者・得点・問題・サプライズの設定"""
+    if action == "add_player":
+        name = request.POST.get("name", "").strip()
+        if not name:
+            messages.error(request, "名前を入力してください")
+        elif len(name) > 50:
+            messages.error(request, "名前は50文字までです")
+        elif Player.objects.filter(name=name).exists():
+            messages.error(request, f"「{name}」はすでに登録されています")
+        else:
+            Player.objects.create(name=name)
+            messages.success(request, f"「{name}」を追加しました")
+    elif action == "delete_player":
+        get_object_or_404(
+            Player.objects.participants(), id=request.POST.get("player_id")
+        ).delete()
+    elif action == "reset_scores":
+        Answer.objects.all().delete()
+        Player.objects.update(adjustment=0)
+        QuizState.objects.get(id=1).wait()
+        messages.success(request, "得点をリセットしました")
+    elif action == "delete_question":
+        get_object_or_404(Question, id=request.POST.get("question_id")).delete()
+    elif action == "toggle_surprise":
+        data = Data.objects.first() or Data(surprise=False)
+        data.surprise = not data.surprise
+        data.save()
+
+
+@staff_member_required
 def adminpage(request):
     state, _ = QuizState.objects.get_or_create(id=1)
-    questions = Question.objects.all()
 
     if request.method == "POST":
+        action = request.POST.get("action", "")
 
-        if "set_and_start" in request.POST:
-            qid = request.POST["question_id"]
-            state.current_question = get_object_or_404(Question, id=qid)
-            state.started_at = timezone.now()
-            state.is_accepting = True
-            state.show_answer = False
-            Answer.objects.all().delete()
-            state.save()
+        if action == "adjust":
+            try:
+                diff = int(request.POST.get("diff", ""))
+            except ValueError:
+                return JsonResponse({"error": "点数が正しくありません"}, status=400)
+            if abs(diff) > 1000:
+                return JsonResponse({"error": "点数が大きすぎます"}, status=400)
+            player = get_object_or_404(
+                Player.objects.participants(), id=request.POST.get("player_id")
+            )
+            Player.objects.filter(id=player.id).update(adjustment=F("adjustment") + diff)
+            return JsonResponse({"ok": True})
 
-        elif "show_answer" in request.POST:
-            state.show_answer = True
-            state.is_accepting = False
-            state.save()
-
-        elif "set_waiting" in request.POST:
-            # 🔴 問題待機中に戻す
-            state.current_question = None
-            state.started_at = None
-            state.is_accepting = False
-            state.show_answer = False
-            Answer.objects.all().delete()
-            state.save()
-
+        _control_quiz(request, action, state)
+        _change_settings(request, action)
         return redirect("Xmas:admin")
 
+    data = Data.objects.first()
     return render(request, "app_Xmas/admin.html", {
         "state": state,
-        "questions": questions
+        "questions": Question.objects.annotate(answer_count=Count("answer")).order_by("id"),
+        "surprise": bool(data and data.surprise),
+        "surprise_players": Player.objects.participants().order_by("id"),
     })
+
+
+@staff_member_required
+def question_edit(request, question_id=None):
+    question = get_object_or_404(Question, id=question_id) if question_id else None
+    form = QuestionForm(request.POST or None, request.FILES or None, instance=question)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "問題を保存しました")
+        return redirect("Xmas:admin")
+    return render(request, "app_Xmas/question_edit.html", {"form": form, "question": question})
+
 
 def main_page(request):
     links = Link.objects.all()
@@ -233,8 +265,7 @@ def surprisebox_view(request, name):
         player = Player.objects.get(name=name)
     except Player.DoesNotExist:
         raise Http404("指定されたプレイヤーが存在しません")
-    if(data.surprise):
+    if data and data.surprise:
         return render(request, "app_Xmas/surprisebox.html", {"player": player})
     else:
         return render(request, "app_Xmas/surprisebox_false.html", {"player": player})
-    

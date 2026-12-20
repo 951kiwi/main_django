@@ -1,244 +1,196 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-<meta charset="UTF-8">
-<title>Admin Panel</title>
-
-<style>
-body {
-  font-family: "Segoe UI", sans-serif;
-  background: linear-gradient(120deg, #e0eafc, #cfdef3);
-  margin: 0;
-  padding: 40px;
-}
-
-h1 {
-  text-align: center;
-  margin-bottom: 30px;
-}
-
-/* 共通カード */
-.card {
-  background: white;
-  border-radius: 18px;
-  padding: 25px;
-  margin: 0 auto 30px auto;
-  max-width: 900px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.15);
-}
-
-/* ===== クイズ操作 ===== */
-.control-area {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 15px;
-  justify-content: center;
-}
-
-.control-area form {
-  display: flex;
-  gap: 10px;
-}
-
-select {
-  padding: 10px;
-  font-size: 16px;
-}
-
-.control-area button {
-  padding: 10px 18px;
-  font-size: 16px;
-  border-radius: 10px;
-  border: none;
-  cursor: pointer;
-  background: #34495e;
-  color: white;
-}
-
-/* ===== カウンター ===== */
-.add-area {
-  text-align: center;
-  margin-bottom: 20px;
-}
-
-.add-area input {
-  padding: 10px;
-  font-size: 18px;
-  width: 200px;
-}
-
-.add-area button {
-  padding: 10px 18px;
-  font-size: 18px;
-  border-radius: 10px;
-  border: none;
-  background: #2ecc71;
-  color: white;
-  cursor: pointer;
-}
-
-.counter-area {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  justify-content: center;
-}
-
-.counter {
-  background: #f9f9f9;
-  padding: 20px;
-  border-radius: 16px;
-  width: 220px;
-  text-align: center;
-  box-shadow: 0 6px 20px rgba(0,0,0,0.15);
-}
-
-.counter-name {
-  font-size: 20px;
-  font-weight: bold;
-}
-
-.count {
-  font-size: 46px;
-  margin: 15px 0;
-}
-
-.buttons {
-  display: flex;
-  justify-content: center;
-  gap: 15px;
-}
-
-.buttons button {
-  width: 55px;
-  height: 55px;
-  border-radius: 50%;
-  border: none;
-  font-size: 26px;
-  cursor: pointer;
-}
-
-.plus {
-  background: #3498db;
-  color: white;
-}
-
-.minus {
-  background: #e74c3c;
-  color: white;
-}
-
-.delete {
-  margin-top: 10px;
-  padding: 6px 14px;
-  border-radius: 10px;
-  font-size: 14px;
-  background: #7f8c8d;
-  color: white;
-  border: none;
-  cursor: pointer;
-}
-</style>
-</head>
-
-<body>
-
-<h1>クイズ管理パネル</h1>
-
-<!-- クイズ操作 -->
-<div class="card">
-  <div class="control-area">
-
-    <form method="post">
-      {% csrf_token %}
-      <select name="question_id">
-        {% for q in questions %}
-          <option value="{{ q.id }}">{{ q.text|truncatechars:20 }}</option>
-        {% endfor %}
-      </select>
-      <button name="set_and_start">問題セット＆開始</button>
-    </form>
-
-    <form method="post">
-      {% csrf_token %}
-      <button name="show_answer">正解を表示</button>
-    </form>
-
-    <form method="post">
-      {% csrf_token %}
-      <button name="set_waiting">待機中にする</button>
-    </form>
-
-  </div>
+{% extends "app_Xmas/admin_base.html" %}
+{% block css %}
+#now { margin: 0 0 14px; padding: 12px 16px; border-radius: 10px; background: #eef2f6; overflow-wrap: anywhere; }
+#phase { font-weight: bold; }
+.counters { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 16px 0; }
+.counter { padding: 14px; border: 1px solid #cdd6de; border-radius: 12px; text-align: center; }
+.counter .name { font-size: 18px; font-weight: bold; overflow-wrap: anywhere; }
+.counter .count { font-size: 40px; font-weight: bold; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.counter .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.counter .steps button { padding: 0; }
+.counter .remove { min-height: 36px; margin-top: 8px; border: 0; font-size: 13px; }
+.add { flex: 1; min-width: 200px; }
+.question { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 0; border-top: 1px solid #dbe2e8; }
+.question .body { flex: 1 1 300px; min-width: 0; }
+.question .text { font-weight: bold; overflow-wrap: anywhere; }
+.foot { justify-content: space-between; }
+{% endblock %}
+{% block content %}
+<div class="head">
+  <h1>クイズ設定</h1>
+  <nav class="links">
+    <a href="{% url 'Xmas:pc' %}" target="_blank">TV画面</a>
+    <a href="{% url 'Xmas:join' %}" target="_blank">参加画面</a>
+  </nav>
 </div>
 
-<!-- カウンター -->
-<div class="card">
-  <h1>管理用カウンター</h1>
+<section class="card">
+  <h2>進行</h2>
+  <p id="now"><span id="phase">読み込み中…</span> <span id="now-text"></span></p>
+  <form method="post" class="row" id="control">
+    {% csrf_token %}
+    <button name="action" value="open_answers" data-phases="ready video">動画を飛ばして回答へ</button>
+    <button name="action" value="close" data-phases="answering">回答を締め切る</button>
+    <button name="action" value="answer_video" data-phases="answering closed" data-video>答えの動画を流す</button>
+    <button name="action" value="reveal" class="primary" data-phases="answering closed answer_video">正解を発表して得点を付ける</button>
+    <button name="action" value="wait" data-phases="ready video answering closed answer_video result">待機中に戻す（得点表）</button>
+  </form>
+</section>
 
-  <div class="add-area">
-    <input id="newName" placeholder="カウンター名">
-    <button onclick="addCounter()">追加</button>
+<section class="card">
+  <h2>参加者と得点</h2>
+  <form method="post" class="row">
+    {% csrf_token %}
+    <input class="add" type="text" name="name" maxlength="50" placeholder="参加者の名前" aria-label="参加者の名前" required>
+    <button name="action" value="add_player">参加者を追加</button>
+  </form>
+  <div class="counters" id="counters"></div>
+  <p id="counter-error" class="message error" role="alert" hidden></p>
+  <div class="row foot">
+    <span class="muted">＋−はTVの得点にもすぐ反映されます</span>
+    <form method="post" data-confirm="全員の得点と回答を消して0点に戻します。元に戻せません。よろしいですか？">
+      {% csrf_token %}
+      <button name="action" value="reset_scores" class="danger">得点をリセット</button>
+    </form>
   </div>
+</section>
 
-  <div class="counter-area" id="counterArea"></div>
-</div>
+<section class="card">
+  <div class="head">
+    <h2>問題</h2>
+    <a class="button" href="{% url 'Xmas:question_new' %}">問題を追加</a>
+  </div>
+  {% for q in questions %}
+  <div class="question">
+    <div class="body">
+      <div class="text">{{ q.text }}</div>
+      <div class="muted">
+        {% if q.video %}動画 {{ q.video_seconds }}秒 → {% endif %}回答 {{ q.time_limit }}秒{% if q.answer_video %} → 答えの動画{% endif %}
+        ・1位{{ q.points_1st }} / 2位{{ q.points_2nd }} / 3位{{ q.points_3rd }} / 4位〜{{ q.points_other }}点
+        {% if q.answer_count %}・出題済み（回答{{ q.answer_count }}件）{% endif %}
+      </div>
+    </div>
+    <form method="post" {% if q.answer_count %}data-confirm="この問題はもう出題しています。出し直すと、この問題で入った得点は取り消されます。よろしいですか？"{% endif %}>
+      {% csrf_token %}<input type="hidden" name="question_id" value="{{ q.id }}">
+      <button name="action" value="start" class="primary">出題</button>
+    </form>
+    <a class="button" href="{% url 'Xmas:question_edit' q.id %}">編集</a>
+    <form method="post" data-confirm="この問題を削除します。この問題で入った得点も消えます。よろしいですか？">
+      {% csrf_token %}<input type="hidden" name="question_id" value="{{ q.id }}">
+      <button name="action" value="delete_question" class="danger">削除</button>
+    </form>
+  </div>
+  {% empty %}
+  <p class="muted">問題がまだありません。「問題を追加」から作ってください。</p>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>サプライズボックス</h2>
+  <form method="post" class="row">
+    {% csrf_token %}
+    <span>参加者ごとの写真ページ: <b>{% if surprise %}写真を公開中{% else %}写真は非公開{% endif %}</b></span>
+    <button name="action" value="toggle_surprise">{% if surprise %}非公開にする{% else %}公開する{% endif %}</button>
+  </form>
+  <p class="links">
+    {% for p in surprise_players %}<a href="{% url 'Xmas:surprisebox' p.name %}" target="_blank">{{ p.name }}</a>{% endfor %}
+  </p>
+  <p class="muted">写真は<a href="{% url 'admin:app_Xmas_player_changelist' %}">Django管理画面のPlayer</a>で登録します</p>
+</section>
+
+<form id="delete-player" method="post" hidden>
+  {% csrf_token %}<input type="hidden" name="action" value="delete_player"><input type="hidden" name="player_id">
+</form>
 
 <script>
-const STORAGE_KEY = "admin_counters";
-let counters = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+const STATE_URL = "{% url 'Xmas:pc_state_api' %}";
+const CSRF = "{{ csrf_token }}";
+const PHASE_LABEL = {
+  waiting: "待機中", ready: "まもなく動画", video: "動画を再生中", answering: "回答受付中",
+  closed: "回答終了", answer_video: "答えの動画を再生中", result: "正解発表中"
+};
+const $ = id => document.getElementById(id);
+const cards = new Map();
 
-render();
+document.querySelectorAll("form[data-confirm]").forEach(f =>
+  f.addEventListener("submit", e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
 
-function addCounter() {
-  const input = document.getElementById("newName");
-  const name = input.value.trim();
-  if (!name) return;
-
-  counters.push({ id: Date.now(), name, value: 0 });
-  input.value = "";
-  save();
-  render();
+async function adjust(id, diff) {
+  $("counter-error").hidden = true;
+  try {
+    const res = await fetch(location.pathname, {
+      method: "POST",
+      headers: { "X-CSRFToken": CSRF },
+      body: new URLSearchParams({ action: "adjust", player_id: id, diff })
+    });
+    if (!res.ok || res.redirected) throw new Error(res.status);
+    refresh();
+  } catch (e) {
+    $("counter-error").textContent = "得点を変更できませんでした。ページを読み込み直してください";
+    $("counter-error").hidden = false;
+  }
 }
 
-function change(id, diff) {
-  const c = counters.find(c => c.id === id);
-  if (!c) return;
-  c.value += diff;
-  save();
-  render();
+/* 押している途中でボタンが作り直されないよう、カードは参加者ごとに使い回す */
+function makeCard(p) {
+  const card = document.createElement("div");
+  card.className = "counter";
+  const name = Object.assign(document.createElement("div"), { className: "name", textContent: p.name });
+  const count = Object.assign(document.createElement("div"), { className: "count" });
+  const note = Object.assign(document.createElement("div"), { className: "muted" });
+  const steps = Object.assign(document.createElement("div"), { className: "steps" });
+  for (const diff of [-5, -1, 1, 5]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = diff > 0 ? `＋${diff}` : `−${-diff}`;
+    b.setAttribute("aria-label", `${p.name}の得点を${b.textContent}`);
+    b.onclick = () => adjust(p.id, diff);
+    steps.appendChild(b);
+  }
+  const remove = Object.assign(document.createElement("button"), { type: "button", className: "remove danger", textContent: "参加者から削除" });
+  remove.onclick = () => {
+    if (!confirm(`「${p.name}」を削除します。得点と登録した写真も消えます。よろしいですか？`)) return;
+    $("delete-player").elements.player_id.value = p.id;
+    $("delete-player").submit();
+  };
+  card.append(name, count, note, steps, remove);
+  return { card, count, note };
 }
 
-function removeCounter(id) {
-  counters = counters.filter(c => c.id !== id);
-  save();
-  render();
-}
+function render(data) {
+  const q = data.question;
+  $("phase").textContent = PHASE_LABEL[data.phase];
+  const answered = data.players.filter(p => p.answered).length;
+  $("now-text").textContent = q ? `${q.text}（回答 ${answered} / ${data.players.length}人）` : "";
+  const hasVideo = !!(q && (q.video || q.has_answer_video));
+  document.querySelectorAll("#control button").forEach(b => {
+    b.disabled = !b.dataset.phases.split(" ").includes(data.phase);
+    if ("video" in b.dataset) b.hidden = !hasVideo;
+  });
 
-function save() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(counters));
-}
-
-function render() {
-  const area = document.getElementById("counterArea");
-  area.innerHTML = "";
-
-  counters.forEach(c => {
-    const div = document.createElement("div");
-    div.className = "counter";
-    div.innerHTML = `
-      <div class="counter-name">${c.name}</div>
-      <div class="count">${c.value}</div>
-      <div class="buttons">
-        <button class="minus" onclick="change(${c.id}, -1)">−</button>
-        <button class="plus" onclick="change(${c.id}, 1)">＋</button>
-      </div>
-      <button class="delete" onclick="removeCounter(${c.id})">削除</button>
-    `;
-    area.appendChild(div);
+  // 並びは登録順に固定（得点が動いてもボタンの位置が変わらない）
+  const players = [...data.players].sort((a, b) => a.id - b.id);
+  for (const [id, c] of cards) {
+    if (!players.some(p => p.id === id)) { c.card.remove(); cards.delete(id); }
+  }
+  players.forEach(p => {
+    if (!cards.has(p.id)) {
+      cards.set(p.id, makeCard(p));
+      $("counters").appendChild(cards.get(p.id).card);
+    }
+    const c = cards.get(p.id);
+    c.count.textContent = p.score;
+    c.note.textContent = `${p.rank}位${q ? (p.answered ? "・回答済み" : "・未回答") : ""}`;
   });
 }
-</script>
 
-</body>
-</html>
+async function refresh() {
+  try {
+    const res = await fetch(STATE_URL, { cache: "no-store" });
+    if (res.ok) render(await res.json());
+  } catch (e) { console.warn(e); }
+}
+setInterval(refresh, 1000);
+refresh();
+</script>
+{% endblock %}

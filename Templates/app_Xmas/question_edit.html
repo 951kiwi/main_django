@@ -1,0 +1,82 @@
+{% extends "app_Xmas/admin_base.html" %}
+{% block title %}{% if question %}問題を編集{% else %}問題を追加{% endif %}{% endblock %}
+{% block css %}
+.field { margin-bottom: 16px; }
+.field > label { display: block; margin-bottom: 4px; font-weight: bold; }
+.field > label[for$="-clear_id"] { display: inline; font-weight: normal; }  /* 登録済み動画を外すチェック */
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
+.grid.small { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+video { display: block; width: 100%; max-width: 420px; margin-top: 10px; border-radius: 10px; background: #000; }
+input[type=file] { max-width: 100%; min-height: 44px; font: inherit; }
+{% endblock %}
+{% block content %}
+<div class="head">
+  <h1>{% if question %}問題を編集{% else %}問題を追加{% endif %}</h1>
+  <a href="{% url 'Xmas:admin' %}">設定に戻る</a>
+</div>
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <section class="card">
+    <h2>問題と選択肢</h2>
+    {% include "app_Xmas/_field.html" with field=form.text %}
+    <div class="grid">
+      {% include "app_Xmas/_field.html" with field=form.choice_a %}
+      {% include "app_Xmas/_field.html" with field=form.choice_b %}
+      {% include "app_Xmas/_field.html" with field=form.choice_c %}
+      {% include "app_Xmas/_field.html" with field=form.choice_d %}
+    </div>
+    <div class="grid">
+      {% include "app_Xmas/_field.html" with field=form.correct %}
+      {% include "app_Xmas/_field.html" with field=form.time_limit %}
+    </div>
+  </section>
+  <section class="card">
+    <h2>点数（正解した早い順）</h2>
+    <div class="grid small">
+      {% include "app_Xmas/_field.html" with field=form.points_1st %}
+      {% include "app_Xmas/_field.html" with field=form.points_2nd %}
+      {% include "app_Xmas/_field.html" with field=form.points_3rd %}
+      {% include "app_Xmas/_field.html" with field=form.points_other %}
+    </div>
+  </section>
+  <section class="card">
+    <h2>動画（使う問題だけ）</h2>
+    <p class="muted">動画 → 回答 → 答えの動画 → 正解発表 の順に進みます。mp4がおすすめです。</p>
+    {% include "app_Xmas/_field.html" with field=form.video %}
+    {% include "app_Xmas/_field.html" with field=form.video_seconds %}
+    {% include "app_Xmas/_field.html" with field=form.answer_video %}
+  </section>
+  <button class="primary" id="save">保存</button>
+</form>
+<script>
+/* 選んだ動画をその場で確認し、見せる秒数が空なら動画の長さを入れる */
+for (const name of ["video", "answer_video"]) {
+  const input = document.getElementById("id_" + name);
+  const preview = document.createElement("video");
+  const info = Object.assign(document.createElement("p"), { className: "muted" });
+  preview.controls = true;
+  preview.hidden = true;
+  input.closest(".field").append(preview, info);
+  preview.onloadedmetadata = () => {
+    info.textContent = `長さ ${preview.duration.toFixed(1)}秒`;
+    const seconds = document.getElementById("id_video_seconds");
+    if (name === "video" && !seconds.value) seconds.value = Math.max(1, Math.ceil(preview.duration));
+  };
+  preview.onerror = () => { info.textContent = "⚠ このブラウザでは再生できない動画です。mp4（H.264）に変換してください"; };
+  const saved = input.closest(".field").querySelector("a");
+  if (saved) { preview.src = saved.href; preview.hidden = false; saved.textContent = "登録済みの動画を開く"; }
+  input.addEventListener("change", () => {
+    const file = input.files[0];
+    if (!file) return;
+    preview.src = URL.createObjectURL(file);
+    preview.hidden = false;
+  });
+}
+document.querySelector("form").addEventListener("submit", () => {
+  const b = document.getElementById("save");
+  b.disabled = true;
+  b.textContent = "保存中…";
+});
+</script>
+{% endblock %}
