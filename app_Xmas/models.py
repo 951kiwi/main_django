@@ -3,7 +3,7 @@ import uuid
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
-from django.core.validators import FileExtensionValidator, MinValueValidator
+from django.core.validators import FileExtensionValidator, MinValueValidator, RegexValidator
 from django.db import models, transaction
 from django.db.models import F, Sum
 from django.db.models.functions import Coalesce
@@ -91,8 +91,13 @@ class Question(models.Model):
 
     explanation = models.TextField("解説", blank=True, help_text="正解発表のときにTVとスマホに出ます")
 
-    # 正解した人に入る点（回答の速さは関係ない）
+    # 正解した人に入る点（早い順の点が空なら、速さに関係なく全員この点）
     points = models.PositiveIntegerField("正解の点", default=10)
+    speed_points = models.CharField(
+        "早い順の点", max_length=100, blank=True,
+        validators=[RegexValidator(r"^\s*\d+(\s*,\s*\d+)*\s*$", "「10,7,6,5」のように数字をカンマで区切ってください")],
+        help_text="例: 10,7,6,5（1番目に正解した人が10点…。5番目以降は最後の点）。空なら正解者全員が「正解の点」",
+    )
 
     # 動画問題（videoがあれば 動画 → 回答 → 答えの動画 → 正解発表 の流れになる）
     video = models.FileField(
@@ -102,6 +107,10 @@ class Question(models.Model):
     video_seconds = models.PositiveIntegerField(
         "動画を見せる秒数", null=True, blank=True, validators=[MinValueValidator(1)],
         help_text="この秒数で止めて回答に移ります",
+    )
+    video_while_answering = models.BooleanField(
+        "動画を流しっぱなしにする", default=False,
+        help_text="止めずに最後まで流し、流れている間に回答を受け付けます（曲当てなど）",
     )
     answer_video = models.FileField(
         "答えの動画", upload_to=question_video_path, blank=True,
@@ -129,8 +138,26 @@ class Question(models.Model):
             )
         }
 
+    @property
+    def speed_point_list(self):
+        return [int(v) for v in self.speed_points.split(",") if v.strip()] if self.speed_points.strip() else []
+
+    @property
+    def points_label(self):
+        speed = self.speed_point_list
+        return f"早い順に {'・'.join(map(str, speed))}点" if speed else f"正解で {self.points}点"
+
+    def points_for(self, order):
+        """order番目に正解した人の点"""
+        speed = self.speed_point_list
+        if not speed:
+            return self.points
+        return speed[min(order, len(speed)) - 1]
+
     def clean(self):
-        if self.video and not self.video_seconds:
+        if self.video_while_answering and not self.video:
+            raise ValidationError({"video": "流しっぱなしにする動画を選んでください"})
+        if self.video and not self.video_while_answering and not self.video_seconds:
             raise ValidationError({"video_seconds": "動画を見せる秒数を入力してください"})
 
     def save(self, *args, **kwargs):
@@ -199,6 +226,8 @@ class QuizState(models.Model):
         q = self.current_question
         if not (q and q.video and self.started_at):
             return None
+        if q.video_while_answering:
+            return self.started_at  # 動画と同時に回答が始まる
         return self.started_at - timedelta(seconds=q.video_seconds or 0)
 
     @property
@@ -235,9 +264,8 @@ class QuizState(models.Model):
         self.show_final = False
         self.started_at = now
         if question.video:
-            self.started_at += timedelta(
-                seconds=VIDEO_LEAD_SECONDS + (question.video_seconds or 0)
-            )
+            watch = 0 if question.video_while_answering else (question.video_seconds or 0)
+            self.started_at += timedelta(seconds=VIDEO_LEAD_SECONDS + watch)
         self.is_accepting = True
         self.show_answer = False
         self.show_answer_video = False
@@ -245,7 +273,7 @@ class QuizState(models.Model):
 
     @transaction.atomic
     def reveal(self):
-        """正解を発表し、正解者全員に点を付ける"""
+        """正解を発表し、正解者に点を付ける（早い順の点があれば回答の早い順）"""
         self.is_accepting = False
         self.show_answer = True
         self.show_answer_video = False
@@ -253,7 +281,13 @@ class QuizState(models.Model):
         q = self.current_question
         answers = Answer.objects.filter(question=q).exclude(player__name=ADMIN_PLAYER_NAME)
         answers.exclude(choice=q.correct).update(points=0)
-        answers.filter(choice=q.correct).update(points=q.points)
+        correct = answers.filter(choice=q.correct).order_by("answered_at", "id")
+        if not q.speed_point_list:
+            correct.update(points=q.points)
+            return
+        for order, answer in enumerate(correct, 1):
+            answer.points = q.points_for(order)
+            answer.save(update_fields=["points"])
 
     def wait(self):
         self.show_final = False

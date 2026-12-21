@@ -263,12 +263,14 @@ async function cueVideo(data) {
     cueDone = null;
     return;
   }
-  const step = ["answering", "closed"].includes(data.phase) ? "hold" : data.phase;
-  const cue = `${step}|${q.id}|${step === "hold" ? "" : data.answer_starts_at}`;
+  // 流しっぱなしの問題は、最初のカウントダウンのあと最後まで止めない
+  const step = q.video_while_answering ? (data.phase === "ready" ? "ready" : "stream")
+    : ["answering", "closed"].includes(data.phase) ? "hold" : data.phase;
+  const cue = `${step}|${q.id}|${step === "hold" ? "" : data.video_starts_at || data.answer_starts_at}`;
   if (cue === cueDone) return;
   cueDone = cue;
 
-  const inAnswer = step === "answer_video" || step === "result";
+  const inAnswer = !q.video_while_answering && (step === "answer_video" || step === "result");
   const url = inAnswer ? (q.answer_video || q.video) : q.video;
   if (!url) { video.pause(); return; }
   const ok = await loadVideo(url);
@@ -282,6 +284,11 @@ async function cueVideo(data) {
     if (elapsed > 1) video.currentTime = elapsed;  // 途中で画面を開いたとき
     stopAt = q.video_seconds;
     play();
+  } else if (step === "stream") {
+    stopAt = null;
+    const elapsed = -until(data.video_starts_at) / 1000;
+    if (elapsed > 1 && elapsed < video.duration) video.currentTime = elapsed;  // 途中で画面を開いたとき
+    if (elapsed < video.duration) play();
   } else if (step === "hold") {
     video.pause();
     if (Math.abs(video.currentTime - q.video_seconds) > 1) video.currentTime = q.video_seconds;
@@ -324,7 +331,8 @@ function render(data) {
   document.body.classList.toggle("video-only", videoOnly);
   $("phase").textContent = PHASE_LABEL[phase];
   $("question").textContent = q ? q.text : "次の問題を待っています";
-  $("points").textContent = q ? `正解で ${q.points}点` : "";
+  $("points").textContent = !q ? ""
+    : q.speed_points.length ? `早い順に ${q.speed_points.join("・")}点` : `正解で ${q.points}点`;
   $("explanation").hidden = !(revealed && q.explanation);
   $("explanation").textContent = revealed && q.explanation ? `💡 ${q.explanation}` : "";
 
@@ -364,7 +372,7 @@ function renderPlayers(data, revealed) {
     let note = `${p.rank}位`;
     if (revealed) {
       card.classList.add(p.is_correct ? "correct-player" : "wrong-player");
-      note = p.is_correct ? `正解 +${p.points}点` : (p.choice ? `${p.choice} を選択` : "未回答");
+      note = p.is_correct ? (data.question.speed_points.length ? `${p.order}番目 +${p.points}点` : `正解 +${p.points}点`) : (p.choice ? `${p.choice} を選択` : "未回答");
     } else if (showNote && p.answered) {
       card.classList.add("answered");
       note = "回答済み";

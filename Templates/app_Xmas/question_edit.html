@@ -44,6 +44,7 @@ input[type=file] { max-width: 100%; min-height: 44px; font: inherit; }
       {% include "app_Xmas/_field.html" with field=form.correct %}
       {% include "app_Xmas/_field.html" with field=form.time_limit %}
       {% include "app_Xmas/_field.html" with field=form.points %}
+      {% include "app_Xmas/_field.html" with field=form.speed_points %}
     </div>
     {% include "app_Xmas/_field.html" with field=form.explanation %}
   </section>
@@ -51,6 +52,7 @@ input[type=file] { max-width: 100%; min-height: 44px; font: inherit; }
     <h2>動画（使う問題だけ）</h2>
     <p class="muted">動画 → 回答 → 答えの動画 → 正解発表 の順に進みます。mp4がおすすめです。</p>
     {% include "app_Xmas/_field.html" with field=form.video %}
+    {% include "app_Xmas/_field.html" with field=form.video_while_answering %}
     {% include "app_Xmas/_field.html" with field=form.video_seconds %}
     {% include "app_Xmas/_field.html" with field=form.answer_video %}
   </section>

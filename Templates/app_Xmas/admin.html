@@ -85,8 +85,8 @@
     <div class="body">
       <div class="text">{% if number %}<span class="asked">第{{ number }}問</span>{% endif %}{{ q.text }}</div>
       <div class="muted">
-        {% if q.video %}動画 {{ q.video_seconds }}秒 → {% endif %}回答 {{ q.time_limit }}秒{% if q.answer_video %} → 答えの動画{% endif %}
-        ・正解で{{ q.points }}点
+        {% if q.video_while_answering %}動画を流しっぱなしで回答 {{ q.time_limit }}秒{% else %}{% if q.video %}動画 {{ q.video_seconds }}秒 → {% endif %}回答 {{ q.time_limit }}秒{% if q.answer_video %} → 答えの動画{% endif %}{% endif %}
+        ・{{ q.points_label }}
       </div>
     </div>
     <form method="post" {% if number %}data-confirm="この問題はもう出題しています。出し直すと、この問題で入った得点は取り消されます。よろしいですか？"{% endif %}>
@@ -186,7 +186,7 @@ function render(data) {
   const answered = data.players.filter(p => p.answered).length;
   $("now-text").textContent = q
     ? `${c.number ? `第${c.number}問 ` : ""}${q.text}（回答 ${answered} / ${data.players.length}人）` : "";
-  const hasVideo = !!(q && (q.video || q.has_answer_video));
+  const hasVideo = !!(q && (q.video || q.has_answer_video) && !q.video_while_answering);
   document.querySelectorAll("#control button").forEach(b => {
     b.disabled = !b.dataset.phases.split(" ").includes(data.phase);
     if ("video" in b.dataset) b.hidden = !hasVideo;
