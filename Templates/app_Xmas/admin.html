@@ -66,7 +66,7 @@
       <div class="text">{{ q.text }}</div>
       <div class="muted">
         {% if q.video %}動画 {{ q.video_seconds }}秒 → {% endif %}回答 {{ q.time_limit }}秒{% if q.answer_video %} → 答えの動画{% endif %}
-        ・1位{{ q.points_1st }} / 2位{{ q.points_2nd }} / 3位{{ q.points_3rd }} / 4位〜{{ q.points_other }}点
+        ・{% if q.flat_points %}正解で{{ q.points_1st }}点{% else %}1位{{ q.points_1st }} / 2位{{ q.points_2nd }} / 3位{{ q.points_3rd }} / 4位〜{{ q.points_other }}点{% endif %}
         {% if q.answer_count %}・出題済み（回答{{ q.answer_count }}件）{% endif %}
       </div>
     </div>

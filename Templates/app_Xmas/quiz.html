@@ -49,6 +49,7 @@ main {
 #notice-icon { font-size: 60px; line-height: 1; }
 #notice-title { margin: 18px 0 8px; font-size: 27px; }
 #notice-text { margin: 0; font-size: 17px; line-height: 1.6; color: #cfe0f5; overflow-wrap: anywhere; }
+#notice-explanation { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: #12325c; font-size: 15px; line-height: 1.6; text-align: left; white-space: pre-line; overflow-wrap: anywhere; }
 #notice-image { width: 96px; height: 96px; margin-top: 14px; object-fit: contain; }
 #notice-points { margin-top: 14px; font-size: 46px; font-weight: bold; color: #ffd166; }
 
@@ -101,6 +102,7 @@ main {
     <h2 id="notice-title">待機中</h2>
     <p id="notice-text">次の問題を待っています</p>
     <img id="notice-image" alt="" hidden>
+    <p id="notice-explanation" hidden></p>
     <div id="notice-points" hidden></div>
   </section>
 
@@ -163,7 +165,9 @@ function renderChoices() {
   });
 }
 
-function notice(icon, title, text, points, image) {
+function notice(icon, title, text, points, image, explanation) {
+  $("notice-explanation").hidden = !explanation;
+  $("notice-explanation").textContent = explanation ? `💡 ${explanation}` : "";
   $("notice-image").hidden = !image;
   if (image) $("notice-image").src = image;
   $("notice-icon").textContent = icon;
@@ -221,8 +225,9 @@ function render(data) {
   } else if (data.phase === "result") {
     const correct = `正解は ${q.correct}. ${q.choices[q.correct]}`;
     const image = q.images && q.images[q.correct];
-    if (mine && mine.is_correct) notice("🎉", `正解！ ${mine.order}番目`, correct, `+${mine.points}点`, image);
-    else notice("😢", localChoice ? "ざんねん…" : "時間切れ", correct, null, image);
+    const title = q.flat_points ? "正解！" : `正解！ ${mine && mine.order}番目`;
+    if (mine && mine.is_correct) notice("🎉", title, correct, `+${mine.points}点`, image, q.explanation);
+    else notice("😢", localChoice ? "ざんねん…" : "時間切れ", correct, null, image, q.explanation);
   } else {
     notice("⏳", "待機中", "次の問題を待っています");
   }

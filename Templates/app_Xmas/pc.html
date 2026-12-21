@@ -62,6 +62,7 @@ body {
 #choices.revealed .choice.correct { opacity: 1; border-color: #ffd166; background: #1d7a46; color: #fff; }
 #choices.revealed .choice.correct b { background: #ffd166; color: #22303f; }
 
+#explanation { margin: 0; padding: 1rem 1.6rem; border-radius: 1rem; background: #ffffff18; font-size: 1.9rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 #timer { display: flex; align-items: center; gap: 1.5rem; }
 #time-left { min-width: 4.5rem; text-align: right; font-size: 3.4rem; font-weight: bold; line-height: 1; font-variant-numeric: tabular-nums; }
 .bar { flex: 1; height: 1.4rem; border-radius: 0.7rem; background: #ffffff30; overflow: hidden; }
@@ -142,6 +143,7 @@ body.waiting .player .note { font-size: 1.6rem; }
       {% for c in "ABCD" %}<div class="choice" id="{{ c }}"><b>{{ c }}</b><img alt="" hidden><span></span></div>{% endfor %}
     </div>
   </div>
+  <p id="explanation" hidden></p>
   <div id="timer" hidden>
     <div id="time-left">--</div>
     <div class="bar"><div id="bar-fill"></div></div>
@@ -272,8 +274,10 @@ function render(data) {
   document.body.classList.toggle("video-only", videoOnly);
   $("phase").textContent = PHASE_LABEL[phase];
   $("question").textContent = q ? q.text : "次の問題を待っています";
-  $("points").textContent = q
-    ? `1位 ${q.points[0]}点 ／ 2位 ${q.points[1]}点 ／ 3位 ${q.points[2]}点 ／ 4位〜 ${q.points[3]}点` : "";
+  $("points").textContent = !q ? "" : q.flat_points ? `正解で ${q.points[0]}点`
+    : `1位 ${q.points[0]}点 ／ 2位 ${q.points[1]}点 ／ 3位 ${q.points[2]}点 ／ 4位〜 ${q.points[3]}点`;
+  $("explanation").hidden = !(revealed && q.explanation);
+  $("explanation").textContent = revealed && q.explanation ? `💡 ${q.explanation}` : "";
 
   $("body").hidden = !q;
   $("video-box").hidden = !(hasVideo || (q && q.has_answer_video));
@@ -311,7 +315,8 @@ function renderPlayers(data, revealed) {
     let note = `${p.rank}位`;
     if (revealed) {
       card.classList.add(p.is_correct ? "correct-player" : "wrong-player");
-      note = p.is_correct ? `${p.order}番目 +${p.points}点` : (p.choice ? `${p.choice} を選択` : "未回答");
+      const flat = data.question.flat_points;
+      note = p.is_correct ? (flat ? `正解 +${p.points}点` : `${p.order}番目 +${p.points}点`) : (p.choice ? `${p.choice} を選択` : "未回答");
     } else if (showNote && p.answered) {
       card.classList.add("answered");
       note = "回答済み";

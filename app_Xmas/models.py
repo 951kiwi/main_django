@@ -89,7 +89,9 @@ class Question(models.Model):
         "回答時間（秒）", default=10, validators=[MinValueValidator(1)]
     )
 
-    # 正解者に早い順で入る点
+    explanation = models.TextField("解説", blank=True, help_text="正解発表のときにTVとスマホに出ます")
+
+    # 正解者に早い順で入る点（全部同じにすれば、速さに関係なく同じ点）
     points_1st = models.PositiveIntegerField("1位", default=10)
     points_2nd = models.PositiveIntegerField("2位", default=5)
     points_3rd = models.PositiveIntegerField("3位", default=3)
@@ -149,6 +151,11 @@ class Question(models.Model):
         for f in files:
             f.storage.delete(f.name)
         return result
+
+    @property
+    def flat_points(self):
+        """速さに関係なく正解者全員が同じ点か"""
+        return self.points_1st == self.points_2nd == self.points_3rd == self.points_other
 
     def points_for(self, rank):
         return {1: self.points_1st, 2: self.points_2nd, 3: self.points_3rd}.get(

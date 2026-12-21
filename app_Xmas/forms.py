@@ -8,7 +8,7 @@ class QuestionForm(forms.ModelForm):
         model = Question
         fields = [
             "text", "choice_a", "choice_b", "choice_c", "choice_d", "correct",
-            "time_limit", "points_1st", "points_2nd", "points_3rd", "points_other",
+            "explanation", "time_limit", "points_1st", "points_2nd", "points_3rd", "points_other",
             "video", "video_seconds", "answer_video",
             "choice_a_image", "choice_b_image", "choice_c_image", "choice_d_image",
         ]
@@ -18,6 +18,7 @@ class QuestionForm(forms.ModelForm):
         }
         widgets = {
             "text": forms.Textarea(attrs={"rows": 3}),
+            "explanation": forms.Textarea(attrs={"rows": 3}),
             "video": forms.ClearableFileInput(attrs={"accept": "video/*"}),
             "answer_video": forms.ClearableFileInput(attrs={"accept": "video/*"}),
             **{
