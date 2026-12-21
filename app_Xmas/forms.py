@@ -10,6 +10,7 @@ class QuestionForm(forms.ModelForm):
             "text", "choice_a", "choice_b", "choice_c", "choice_d", "correct",
             "time_limit", "points_1st", "points_2nd", "points_3rd", "points_other",
             "video", "video_seconds", "answer_video",
+            "choice_a_image", "choice_b_image", "choice_c_image", "choice_d_image",
         ]
         labels = {
             "text": "問題文", "choice_a": "A", "choice_b": "B",
@@ -19,4 +20,8 @@ class QuestionForm(forms.ModelForm):
             "text": forms.Textarea(attrs={"rows": 3}),
             "video": forms.ClearableFileInput(attrs={"accept": "video/*"}),
             "answer_video": forms.ClearableFileInput(attrs={"accept": "video/*"}),
+            **{
+                f"choice_{c}_image": forms.ClearableFileInput(attrs={"accept": "image/*"})
+                for c in "abcd"
+            },
         }

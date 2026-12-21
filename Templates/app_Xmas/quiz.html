@@ -49,6 +49,7 @@ main {
 #notice-icon { font-size: 60px; line-height: 1; }
 #notice-title { margin: 18px 0 8px; font-size: 27px; }
 #notice-text { margin: 0; font-size: 17px; line-height: 1.6; color: #cfe0f5; overflow-wrap: anywhere; }
+#notice-image { width: 96px; height: 96px; margin-top: 14px; object-fit: contain; }
 #notice-points { margin-top: 14px; font-size: 46px; font-weight: bold; color: #ffd166; }
 
 /* 選択肢 */
@@ -68,14 +69,14 @@ main {
   font-weight: bold;
   text-align: left;
 }
-.choice b { font-size: 26px; }
 .choice span { min-width: 0; overflow-wrap: anywhere; }
-.choice[data-choice="A"] { background: #b83227; }
-.choice[data-choice="B"] { background: #1f6fb2; }
-.choice[data-choice="C"] { background: #8a5a00; }
-.choice[data-choice="D"] { background: #1d7a46; }
+.choice img { flex: 0 0 auto; width: 64px; height: 64px; object-fit: contain; }
+/* 選択肢は同じ色にそろえる（色を答える問題でまぎらわしくならないように） */
+.choice { background: #fff; color: #22303f; }
+.choice b { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; background: #12325c; color: #fff; font-size: 22px; }
 .choice:disabled { opacity: 0.35; }
-.choice.selected { opacity: 1; border-color: #fff; }
+.choice.selected { opacity: 1; border-color: #ffd166; background: #12325c; color: #fff; }
+.choice.selected b { background: #ffd166; color: #22303f; }
 
 #timer { margin: 16px 0 0; text-align: center; font-size: 18px; }
 #time-left { font-size: 30px; font-weight: bold; font-variant-numeric: tabular-nums; }
@@ -99,13 +100,14 @@ main {
     <div id="notice-icon">⏳</div>
     <h2 id="notice-title">待機中</h2>
     <p id="notice-text">次の問題を待っています</p>
+    <img id="notice-image" alt="" hidden>
     <div id="notice-points" hidden></div>
   </section>
 
   <section id="answer-area" hidden>
     <div id="choices">
       {% for c in "ABCD" %}
-      <button type="button" class="choice" data-choice="{{ c }}"><b>{{ c }}</b><span></span></button>
+      <button type="button" class="choice" data-choice="{{ c }}"><b>{{ c }}</b><img alt="" hidden><span></span></button>
       {% endfor %}
     </div>
     <p id="timer">残り <span id="time-left">--</span> 秒</p>
@@ -161,7 +163,9 @@ function renderChoices() {
   });
 }
 
-function notice(icon, title, text, points) {
+function notice(icon, title, text, points, image) {
+  $("notice-image").hidden = !image;
+  if (image) $("notice-image").src = image;
   $("notice-icon").textContent = icon;
   $("notice-title").textContent = title;
   $("notice-text").textContent = text;
@@ -193,7 +197,14 @@ function render(data) {
   $("notice").hidden = answering;
 
   if (answering) {
-    buttons.forEach(b => b.querySelector("span").textContent = q.choices[b.dataset.choice]);
+    buttons.forEach(b => {
+      const k = b.dataset.choice;
+      b.querySelector("span").textContent = q.choices[k];
+      const img = b.querySelector("img");
+      const src = q.images && q.images[k];
+      if (src && img.getAttribute("src") !== src) img.src = src;
+      img.hidden = !src;
+    });
     renderChoices();
     return;
   }
@@ -209,8 +220,9 @@ function render(data) {
     notice("🎬", "答えはTVで！", sent);
   } else if (data.phase === "result") {
     const correct = `正解は ${q.correct}. ${q.choices[q.correct]}`;
-    if (mine && mine.is_correct) notice("🎉", `正解！ ${mine.order}番目`, correct, `+${mine.points}点`);
-    else notice("😢", localChoice ? "ざんねん…" : "時間切れ", correct);
+    const image = q.images && q.images[q.correct];
+    if (mine && mine.is_correct) notice("🎉", `正解！ ${mine.order}番目`, correct, `+${mine.points}点`, image);
+    else notice("😢", localChoice ? "ざんねん…" : "時間切れ", correct, null, image);
   } else {
     notice("⏳", "待機中", "次の問題を待っています");
   }
