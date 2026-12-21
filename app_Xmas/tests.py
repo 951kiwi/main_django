@@ -80,6 +80,20 @@ class XmasQuizTests(TestCase):
         self.state.reveal()  # 2回押しても増えない
         self.assertEqual(self.scores(), {"P2": 10, "P1": 5, "P4": 3, "P5": 1, "P3": 0})
 
+    def test_flat_points_ignore_speed_and_explanation_after_reveal(self):
+        q = self.make_question(points_1st=10, points_2nd=10, points_3rd=10, points_other=10,
+                               explanation="かいせつ")
+        self.state.start(q, timezone.now())
+        for player in self.players:
+            Answer.objects.create(player=player, question=q, choice="B")
+        data = self.client.get(self.state_url).json()
+        self.assertTrue(data["question"]["flat_points"])
+        self.assertNotIn("explanation", data["question"])
+        self.state.reveal()
+        data = self.client.get(self.state_url).json()
+        self.assertEqual(data["question"]["explanation"], "かいせつ")
+        self.assertEqual(set(self.scores().values()), {10})
+
     def test_scores_add_up_and_replay_only_cancels_that_question(self):
         second = self.make_question(points_1st=20)
         for q in (self.q, second):

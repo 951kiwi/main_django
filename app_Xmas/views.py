@@ -124,8 +124,10 @@ def pc_state_api(request):
             question["images"] = q.choice_images()
         if phase in ("answer_video", "result"):
             question["answer_video"] = q.answer_video.url if q.answer_video else None
+        question["flat_points"] = q.flat_points
         if revealed:
             question["correct"] = q.correct
+            question["explanation"] = q.explanation
         data["question"] = question
 
     return JsonResponse(data)
