@@ -14,6 +14,12 @@
 .question .body { flex: 1 1 300px; min-width: 0; }
 .question .text { font-weight: bold; overflow-wrap: anywhere; }
 .foot { justify-content: space-between; }
+.progress { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+#count { font-size: 22px; font-weight: bold; font-variant-numeric: tabular-nums; }
+#count.done { color: #14552f; }
+.total input { width: 90px; }
+.end { margin-top: 14px; padding-top: 14px; border-top: 1px solid #dbe2e8; justify-content: space-between; }
+.question .asked { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: #1a5c94; color: #fff; font-size: 13px; font-weight: bold; }
 {% endblock %}
 {% block content %}
 <div class="head">
@@ -25,7 +31,17 @@
 </div>
 
 <section class="card">
-  <h2>進行</h2>
+  <div class="progress">
+    <h2>進行</h2>
+    <span id="count" aria-live="polite">出題 {{ state.asked_count }} / {{ state.total_questions }}問</span>
+    <form method="post" class="row total">
+      {% csrf_token %}
+      <label for="total">全部で</label>
+      <input type="number" id="total" name="total" min="1" max="100" value="{{ state.total_questions }}">
+      <span>問</span>
+      <button name="action" value="set_total">変更</button>
+    </form>
+  </div>
   <p id="now"><span id="phase">読み込み中…</span> <span id="now-text"></span></p>
   <form method="post" class="row" id="control">
     {% csrf_token %}
@@ -33,8 +49,18 @@
     <button name="action" value="close" data-phases="answering">回答を締め切る</button>
     <button name="action" value="answer_video" data-phases="answering closed" data-video>答えの動画を流す</button>
     <button name="action" value="reveal" class="primary" data-phases="answering closed answer_video">正解を発表して得点を付ける</button>
-    <button name="action" value="wait" data-phases="ready video answering closed answer_video result">待機中に戻す（得点表）</button>
+    <button name="action" value="wait" data-phases="ready video answering closed answer_video result final">待機中に戻す（得点表）</button>
   </form>
+  <div class="row end">
+    <form method="post">
+      {% csrf_token %}
+      <button name="action" value="final" class="primary" id="final-button">🏆 最終発表を表示</button>
+    </form>
+    <form method="post" data-confirm="全員の得点・回答と出題数を消して、最初の状態に戻します。元に戻せません。よろしいですか？">
+      {% csrf_token %}
+      <button name="action" value="reset" class="danger">リセット（得点・出題数を0に）</button>
+    </form>
+  </div>
 </section>
 
 <section class="card">
@@ -46,13 +72,7 @@
   </form>
   <div class="counters" id="counters"></div>
   <p id="counter-error" class="message error" role="alert" hidden></p>
-  <div class="row foot">
-    <span class="muted">＋−はTVの得点にもすぐ反映されます</span>
-    <form method="post" data-confirm="全員の得点と回答を消して0点に戻します。元に戻せません。よろしいですか？">
-      {% csrf_token %}
-      <button name="action" value="reset_scores" class="danger">得点をリセット</button>
-    </form>
-  </div>
+  <p class="muted">＋−はTVの得点にもすぐ反映されます</p>
 </section>
 
 <section class="card">
@@ -60,17 +80,16 @@
     <h2>問題</h2>
     <a class="button" href="{% url 'Xmas:question_new' %}">問題を追加</a>
   </div>
-  {% for q in questions %}
+  {% for q, number in questions %}
   <div class="question">
     <div class="body">
-      <div class="text">{{ q.text }}</div>
+      <div class="text">{% if number %}<span class="asked">第{{ number }}問</span>{% endif %}{{ q.text }}</div>
       <div class="muted">
         {% if q.video %}動画 {{ q.video_seconds }}秒 → {% endif %}回答 {{ q.time_limit }}秒{% if q.answer_video %} → 答えの動画{% endif %}
-        ・{% if q.flat_points %}正解で{{ q.points_1st }}点{% else %}1位{{ q.points_1st }} / 2位{{ q.points_2nd }} / 3位{{ q.points_3rd }} / 4位〜{{ q.points_other }}点{% endif %}
-        {% if q.answer_count %}・出題済み（回答{{ q.answer_count }}件）{% endif %}
+        ・正解で{{ q.points }}点
       </div>
     </div>
-    <form method="post" {% if q.answer_count %}data-confirm="この問題はもう出題しています。出し直すと、この問題で入った得点は取り消されます。よろしいですか？"{% endif %}>
+    <form method="post" {% if number %}data-confirm="この問題はもう出題しています。出し直すと、この問題で入った得点は取り消されます。よろしいですか？"{% endif %}>
       {% csrf_token %}<input type="hidden" name="question_id" value="{{ q.id }}">
       <button name="action" value="start" class="primary">出題</button>
     </form>
@@ -107,7 +126,7 @@ const STATE_URL = "{% url 'Xmas:pc_state_api' %}";
 const CSRF = "{{ csrf_token }}";
 const PHASE_LABEL = {
   waiting: "待機中", ready: "まもなく動画", video: "動画を再生中", answering: "回答受付中",
-  closed: "回答終了", answer_video: "答えの動画を再生中", result: "正解発表中"
+  closed: "回答終了", answer_video: "答えの動画を再生中", result: "正解発表中", final: "最終発表中"
 };
 const $ = id => document.getElementById(id);
 const cards = new Map();
@@ -160,8 +179,13 @@ function makeCard(p) {
 function render(data) {
   const q = data.question;
   $("phase").textContent = PHASE_LABEL[data.phase];
+  const c = data.count;
+  $("count").textContent = `出題 ${c.asked} / ${c.total}問` + (c.asked >= c.total ? "（全問終了）" : "");
+  $("count").classList.toggle("done", c.asked >= c.total);
+  $("final-button").disabled = data.phase === "final";
   const answered = data.players.filter(p => p.answered).length;
-  $("now-text").textContent = q ? `${q.text}（回答 ${answered} / ${data.players.length}人）` : "";
+  $("now-text").textContent = q
+    ? `${c.number ? `第${c.number}問 ` : ""}${q.text}（回答 ${answered} / ${data.players.length}人）` : "";
   const hasVideo = !!(q && (q.video || q.has_answer_video));
   document.querySelectorAll("#control button").forEach(b => {
     b.disabled = !b.dataset.phases.split(" ").includes(data.phase);
