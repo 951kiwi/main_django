@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
-from django.db.models import Count, F
+from django.db.models import F
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -59,15 +59,9 @@ def pc_state_api(request):
     revealed = phase == "result"
 
     answers = {a.player_id: a for a in Answer.objects.filter(question=q)} if q else {}
-    correct_order = {}
-    if revealed:
-        ordered = sorted(answers.values(), key=lambda a: (a.answered_at, a.id))
-        correct_order = {a.player_id: a for a in ordered if a.choice == q.correct}
 
     players = []
     participants = list(Player.objects.participants().with_score())
-    participant_ids = {p.id for p in participants}
-    fastest = [pid for pid in correct_order if pid in participant_ids]
     for p in participants:
         answer = answers.get(p.id)
         item = {
@@ -80,9 +74,8 @@ def pc_state_api(request):
         if revealed:
             item.update({
                 "choice": answer.choice if answer else None,
-                "is_correct": p.id in correct_order,
+                "is_correct": bool(answer) and answer.choice == q.correct,
                 "points": answer.points if answer else 0,
-                "order": fastest.index(p.id) + 1 if p.id in fastest else None,
             })
         players.append(item)
 
@@ -91,6 +84,11 @@ def pc_state_api(request):
         "phase": phase,
         "server_now": now.isoformat(),
         "players": players,
+        "count": {
+            "asked": state.asked_count if state else 0,
+            "total": state.total_questions if state else 10,
+            "number": state.question_number if state else None,
+        },
     }
 
     me = _current_player(request)
@@ -111,7 +109,7 @@ def pc_state_api(request):
             "id": q.id,
             "text": q.text,
             "time_limit": q.time_limit,
-            "points": [q.points_1st, q.points_2nd, q.points_3rd, q.points_other],
+            "points": q.points,
             "video": q.video.url if q.video else None,
             "video_seconds": q.video_seconds,
             "has_answer_video": bool(q.answer_video),
@@ -124,7 +122,6 @@ def pc_state_api(request):
             question["images"] = q.choice_images()
         if phase in ("answer_video", "result"):
             question["answer_video"] = q.answer_video.url if q.answer_video else None
-        question["flat_points"] = q.flat_points
         if revealed:
             question["correct"] = q.correct
             question["explanation"] = q.explanation
@@ -156,6 +153,12 @@ def quiz_view(request):
     return render(request, "app_Xmas/quiz.html", {"player": player})
 
 
+CONTROL_ACTIONS = {
+    "start", "wait", "final", "reset", "set_total",
+    "open_answers", "close", "answer_video", "reveal",
+}
+
+
 def _control_quiz(request, action, state):
     """クイズ進行のボタン"""
     now = timezone.now()
@@ -163,6 +166,21 @@ def _control_quiz(request, action, state):
         state.start(get_object_or_404(Question, id=request.POST.get("question_id")), now)
     elif action == "wait":
         state.wait()
+    elif action == "final":
+        state.final()
+    elif action == "reset":
+        state.reset()
+        messages.success(request, "得点・回答・出題数をリセットしました")
+    elif action == "set_total":
+        try:
+            total = int(request.POST.get("total", ""))
+        except ValueError:
+            total = 0
+        if 1 <= total <= 100:
+            state.total_questions = total
+            state.save()
+        else:
+            messages.error(request, "問題数は1〜100で入力してください")
     elif not state.current_question:
         messages.error(request, "先に問題を出題してください")
     elif action == "open_answers":
@@ -199,11 +217,6 @@ def _change_settings(request, action):
         get_object_or_404(
             Player.objects.participants(), id=request.POST.get("player_id")
         ).delete()
-    elif action == "reset_scores":
-        Answer.objects.all().delete()
-        Player.objects.update(adjustment=0)
-        QuizState.objects.get(id=1).wait()
-        messages.success(request, "得点をリセットしました")
     elif action == "delete_question":
         get_object_or_404(Question, id=request.POST.get("question_id")).delete()
     elif action == "toggle_surprise":
@@ -232,14 +245,20 @@ def adminpage(request):
             Player.objects.filter(id=player.id).update(adjustment=F("adjustment") + diff)
             return JsonResponse({"ok": True})
 
-        _control_quiz(request, action, state)
-        _change_settings(request, action)
+        if action in CONTROL_ACTIONS:
+            _control_quiz(request, action, state)
+        else:
+            _change_settings(request, action)
         return redirect("Xmas:admin")
 
     data = Data.objects.first()
     return render(request, "app_Xmas/admin.html", {
         "state": state,
-        "questions": Question.objects.annotate(answer_count=Count("answer")).order_by("id"),
+        "questions": [
+            # 出題済みなら第何問として出したか
+            (q, state.asked_ids.index(q.id) + 1 if q.id in state.asked_ids else None)
+            for q in Question.objects.order_by("id")
+        ],
         "surprise": bool(data and data.surprise),
         "surprise_players": Player.objects.participants().order_by("id"),
     })

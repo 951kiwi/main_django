@@ -24,7 +24,8 @@ body {
 /* ===== 上段: Spotify・段階・配点 ===== */
 .top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2rem; min-height: 8.5rem; }
 .music-card { zoom: 1.35; width: 300px; box-shadow: none; }
-#phase { font-size: 2.6rem; font-weight: bold; }
+#phase { font-size: 2.6rem; font-weight: bold; text-align: center; }
+#count { margin-top: 0.3rem; font-size: 1.8rem; font-weight: bold; color: #ffd166; text-align: center; font-variant-numeric: tabular-nums; }
 .top-right { justify-self: end; text-align: right; }
 #points { font-size: 1.6rem; font-weight: bold; color: #ffd166; }
 #sound { margin-top: 0.5rem; padding: 0.6rem 1.2rem; border: 2px solid #fff; border-radius: 0.6rem; background: none; color: #fff; font: inherit; font-size: 1.2rem; cursor: pointer; }
@@ -99,6 +100,39 @@ body.waiting .player .score { font-size: 4rem; }
 body.waiting .player .note { font-size: 1.6rem; }
 #empty { font-size: 1.8rem; }
 
+/* ===== 最終発表 ===== */
+#final { display: none; min-height: 0; flex-direction: column; align-items: center; gap: 1.6rem; }
+body.final #final { display: flex; }
+body.final #stage, body.final #players { display: none; }
+body.final { grid-template-rows: auto minmax(0, 1fr); }
+#final h1 { margin: 0; font-size: 4.4rem; color: #ffd166; }
+#final-list { flex: 1; min-height: 0; width: min(100%, 80rem); display: flex; flex-direction: column; justify-content: center; gap: 1rem; }
+.final-row {
+  flex: 0 1 7rem;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2rem;
+  padding: 0 2.4rem;
+  border-radius: 1.4rem;
+  background: #fff;
+  color: #22303f;
+  font-size: 3rem;
+  font-weight: bold;
+  opacity: 0;
+  animation: final-in 0.7s ease-out forwards;
+}
+.final-row .rank { text-align: center; font-size: 3.4rem; }
+.final-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.final-row .score { font-variant-numeric: tabular-nums; }
+.final-row.first { flex-basis: 10rem; background: #ffd166; font-size: 4.2rem; box-shadow: 0 0 3rem #ffd16699; }
+.final-row.first .rank { font-size: 5rem; }
+.final-row.second { background: #e3e8ee; }
+.final-row.third { background: #f0c8a0; }
+@keyframes final-in { from { opacity: 0; transform: translateY(2rem) scale(0.95); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .final-row { animation-duration: 0.01s; } }
+
 .confetti { position: fixed; width: 8px; height: 14px; pointer-events: none; z-index: 9999; animation: confetti-fall 2.8s cubic-bezier(.25,.6,.25,1) forwards; }
 @keyframes confetti-fall { to { transform: translate(var(--dx), var(--dy)) rotate(1080deg); opacity: 0; } }
 </style>
@@ -124,7 +158,10 @@ body.waiting .player .note { font-size: 1.6rem; }
       <div id="music-message" class="music-message"></div>
     </div>
   </section>
-  <div id="phase">🎄 クリスマスクイズ</div>
+  <div>
+    <div id="phase">🎄 クリスマスクイズ</div>
+    <div id="count"></div>
+  </div>
   <div class="top-right">
     <div id="points"></div>
     <button type="button" id="sound">🔈 クリックで動画の音を有効にする</button>
@@ -152,11 +189,17 @@ body.waiting .player .note { font-size: 1.6rem; }
 
 <div id="players"></div>
 
+<section id="final" aria-live="polite">
+  <h1>🏆 最終結果</h1>
+  <div id="final-list"></div>
+</section>
+
 <script>
 const STATE_URL = "{% url 'Xmas:pc_state_api' %}";
 const PHASE_LABEL = {
   waiting: "🎄 クリスマスクイズ", ready: "📺 動画が始まります", video: "📺 動画を見てね",
-  answering: "✏️ 回答タイム", closed: "✋ 回答終了", answer_video: "🎬 答えの動画", result: "🎉 正解発表"
+  answering: "✏️ 回答タイム", closed: "✋ 回答終了", answer_video: "🎬 答えの動画", result: "🎉 正解発表",
+  final: "🎄 クリスマスクイズ"
 };
 const $ = id => document.getElementById(id);
 const video = $("video");
@@ -270,12 +313,18 @@ function render(data) {
   const hasVideo = !!(q && q.video);
   const videoOnly = ["ready", "video", "answer_video"].includes(phase);
 
-  document.body.classList.toggle("waiting", !q);
+  document.body.classList.toggle("final", phase === "final");
+  document.body.classList.toggle("waiting", !q && phase !== "final");
+  const c = data.count;
+  $("count").textContent = phase === "final" ? ""
+    : c.number ? `第${c.number}問 / 全${c.total}問`
+    : c.asked >= c.total ? `全${c.total}問 終了！` : `出題 ${c.asked} / ${c.total}問`;
+  if (phase === "final") renderFinal(data.players);
+  else finalKey = null;
   document.body.classList.toggle("video-only", videoOnly);
   $("phase").textContent = PHASE_LABEL[phase];
   $("question").textContent = q ? q.text : "次の問題を待っています";
-  $("points").textContent = !q ? "" : q.flat_points ? `正解で ${q.points[0]}点`
-    : `1位 ${q.points[0]}点 ／ 2位 ${q.points[1]}点 ／ 3位 ${q.points[2]}点 ／ 4位〜 ${q.points[3]}点`;
+  $("points").textContent = q ? `正解で ${q.points}点` : "";
   $("explanation").hidden = !(revealed && q.explanation);
   $("explanation").textContent = revealed && q.explanation ? `💡 ${q.explanation}` : "";
 
@@ -315,8 +364,7 @@ function renderPlayers(data, revealed) {
     let note = `${p.rank}位`;
     if (revealed) {
       card.classList.add(p.is_correct ? "correct-player" : "wrong-player");
-      const flat = data.question.flat_points;
-      note = p.is_correct ? (flat ? `正解 +${p.points}点` : `${p.order}番目 +${p.points}点`) : (p.choice ? `${p.choice} を選択` : "未回答");
+      note = p.is_correct ? `正解 +${p.points}点` : (p.choice ? `${p.choice} を選択` : "未回答");
     } else if (showNote && p.answered) {
       card.classList.add("answered");
       note = "回答済み";
@@ -339,6 +387,43 @@ function renderPlayers(data, revealed) {
     document.querySelectorAll(".correct-player").forEach(fireConfettiFrom);
   }
   confettiRound = round;
+}
+
+/* ===== 最終発表: 下の順位から1人ずつ出し、最後に1位 ===== */
+let finalKey = null;
+let finalTimers = [];
+const MEDAL = { 1: "🥇", 2: "🥈", 3: "🥉" };
+const STEP_MS = 1200;
+
+function renderFinal(players) {
+  const key = JSON.stringify(players.map(p => [p.id, p.name, p.score]));
+  if (key === finalKey) return;  // 同じ結果なら出し直さない（演出が最初からにならないように）
+  finalKey = key;
+  finalTimers.forEach(clearTimeout);
+  finalTimers = [];
+
+  const rows = players.map((p, i) => {
+    const row = document.createElement("div");
+    row.className = "final-row" + ({ 1: " first", 2: " second", 3: " third" }[p.rank] || "");
+    // 下の順位から先に出す
+    const delay = 600 + (players.length - 1 - i) * STEP_MS + (p.rank === 1 ? 800 : 0);
+    row.style.animationDelay = delay + "ms";
+    for (const [cls, text] of [["rank", MEDAL[p.rank] || `${p.rank}位`], ["name", p.name], ["score", `${p.score}点`]]) {
+      const el = document.createElement("div");
+      el.className = cls;
+      el.textContent = text;
+      row.appendChild(el);
+    }
+    if (p.rank === 1) finalTimers.push(setTimeout(() => fireConfettiFrom(row), delay + 400));
+    return row;
+  });
+  if (!rows.length) {
+    const empty = document.createElement("p");
+    empty.id = "empty";
+    empty.textContent = "参加者がまだ登録されていません";
+    rows.push(empty);
+  }
+  $("final-list").replaceChildren(...rows);
 }
 
 async function fetchState() {

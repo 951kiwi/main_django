@@ -31,8 +31,7 @@ class XmasQuizTests(TestCase):
     def make_question(self, **kwargs):
         return Question.objects.create(**{
             "text": "Q", "choice_a": "a", "choice_b": "b", "choice_c": "c", "choice_d": "d",
-            "correct": "B", "points_1st": 10, "points_2nd": 5, "points_3rd": 3,
-            "points_other": 1, **kwargs,
+            "correct": "B", "points": 10, **kwargs,
         })
 
     def login_staff(self):
@@ -68,7 +67,7 @@ class XmasQuizTests(TestCase):
         self.assertRedirects(self.client.get(reverse("Xmas:quiz")), reverse("Xmas:join"))
 
     # ----- 得点 -----
-    def test_points_by_speed_and_admin_excluded(self):
+    def test_every_correct_answer_gets_same_points_and_admin_excluded(self):
         self.state.start(self.q, timezone.now())
         base = timezone.now()
         order = [(self.admin_player, "B"), (self.players[2], "A"), (self.players[1], "B"),
@@ -78,16 +77,16 @@ class XmasQuizTests(TestCase):
             Answer.objects.filter(id=a.id).update(answered_at=base + timedelta(seconds=i))
         self.state.reveal()
         self.state.reveal()  # 2回押しても増えない
-        self.assertEqual(self.scores(), {"P2": 10, "P1": 5, "P4": 3, "P5": 1, "P3": 0})
+        self.assertEqual(self.scores(), {"P2": 10, "P1": 10, "P4": 10, "P5": 10, "P3": 0})
+        self.assertNotIn("admin", self.scores())
 
-    def test_flat_points_ignore_speed_and_explanation_after_reveal(self):
-        q = self.make_question(points_1st=10, points_2nd=10, points_3rd=10, points_other=10,
-                               explanation="かいせつ")
+    def test_explanation_only_after_reveal(self):
+        q = self.make_question(explanation="かいせつ")
         self.state.start(q, timezone.now())
         for player in self.players:
             Answer.objects.create(player=player, question=q, choice="B")
         data = self.client.get(self.state_url).json()
-        self.assertTrue(data["question"]["flat_points"])
+        self.assertEqual(data["question"]["points"], 10)
         self.assertNotIn("explanation", data["question"])
         self.state.reveal()
         data = self.client.get(self.state_url).json()
@@ -95,7 +94,7 @@ class XmasQuizTests(TestCase):
         self.assertEqual(set(self.scores().values()), {10})
 
     def test_scores_add_up_and_replay_only_cancels_that_question(self):
-        second = self.make_question(points_1st=20)
+        second = self.make_question(points=20)
         for q in (self.q, second):
             self.state.start(q, timezone.now())
             Answer.objects.create(player=self.players[0], question=q, choice="B")
@@ -194,14 +193,39 @@ class XmasQuizTests(TestCase):
             self.assertEqual(phase(), expected)
         post(action="reveal")  # 問題がないときに押しても落ちない
         self.assertEqual(self.client.get(self.admin_url).status_code, 200)
-        post(action="reset_scores")
+        post(action="final")
+        self.assertEqual(phase(), "final")
+        post(action="set_total", total=5)
+        post(action="set_total", total=0)  # 範囲外は変えない
+        self.assertEqual(self.client.get(self.state_url).json()["count"]["total"], 5)
+        # 設定のボタンでは、進行の「先に出題して」が出ない
+        response = self.client.post(self.admin_url, {"action": "add_player", "name": "二人目"}, follow=True)
+        self.assertNotContains(response, "先に問題を出題してください")
+        post(action="reset")
+        data = self.client.get(self.state_url).json()
         self.assertEqual(set(self.scores().values()), {0})
+        self.assertEqual((data["phase"], data["count"]["asked"]), ("waiting", 0))
+
+    def test_question_count(self):
+        second = self.make_question()
+        count = lambda: self.client.get(self.state_url).json()["count"]
+        self.assertEqual(count(), {"asked": 0, "total": 10, "number": None})
+        self.state.start(self.q, timezone.now())
+        self.assertEqual(count(), {"asked": 1, "total": 10, "number": 1})
+        self.state.start(second, timezone.now())
+        self.state.start(self.q, timezone.now())  # 出し直しは数えない
+        self.assertEqual(count(), {"asked": 2, "total": 10, "number": 1})
+        self.state.final()
+        data = self.client.get(self.state_url).json()
+        self.assertEqual((data["phase"], data["count"]["number"]), ("final", None))
+        self.assertNotIn("question", data)
+        self.state.start(second, timezone.now())  # 出題すると最終発表は消える
+        self.assertEqual(self.client.get(self.state_url).json()["phase"], "answering")
 
     def test_question_form(self):
         self.login_staff()
         data = {"text": "動画の問題", "choice_a": "1", "choice_b": "2", "choice_c": "3",
-                "choice_d": "4", "correct": "A", "time_limit": 10, "points_1st": 30,
-                "points_2nd": 20, "points_3rd": 10, "points_other": 0}
+                "choice_d": "4", "correct": "A", "time_limit": 10, "points": 30}
         url = reverse("Xmas:question_new")
         response = self.client.post(url, {**data, "video": SimpleUploadedFile("a.mp4", b"x")})
         self.assertContains(response, "動画を見せる秒数を入力してください")
@@ -209,7 +233,7 @@ class XmasQuizTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.client.post(url, {**data, "video": SimpleUploadedFile("a.mp4", b"x"), "video_seconds": 3})
         q = Question.objects.get(text="動画の問題")
-        self.assertEqual((q.points_1st, q.video_seconds), (30, 3))
+        self.assertEqual((q.points, q.video_seconds), (30, 3))
 
         storage, old = q.video.storage, q.video.name
         edit = reverse("Xmas:question_edit", args=[q.id])

@@ -42,6 +42,7 @@ main {
   margin: 0 auto;
   padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
 }
+#count { margin: 0 0 6px; text-align: center; font-size: 14px; font-weight: bold; color: #ffd166; }
 #question { margin: 0 0 16px; font-size: 21px; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
 
 /* 待機・動画中・結果のお知らせ */
@@ -95,6 +96,7 @@ main {
 </header>
 
 <main>
+  <p id="count" hidden></p>
   <h1 id="question" hidden></h1>
 
   <section id="notice">
@@ -195,6 +197,9 @@ function render(data) {
   $("my-score").textContent = mine ? `${mine.score}点（${mine.rank}位）` : "";
 
   const answering = data.phase === "answering";
+  const c = data.count;
+  $("count").hidden = !c.number;
+  $("count").textContent = c.number ? `第${c.number}問 / 全${c.total}問` : "";
   $("question").hidden = !q;
   if (q) $("question").textContent = q.text;
   $("answer-area").hidden = !answering;
@@ -225,11 +230,15 @@ function render(data) {
   } else if (data.phase === "result") {
     const correct = `正解は ${q.correct}. ${q.choices[q.correct]}`;
     const image = q.images && q.images[q.correct];
-    const title = q.flat_points ? "正解！" : `正解！ ${mine && mine.order}番目`;
-    if (mine && mine.is_correct) notice("🎉", title, correct, `+${mine.points}点`, image, q.explanation);
+    if (mine && mine.is_correct) notice("🎉", "正解！", correct, `+${mine.points}点`, image, q.explanation);
     else notice("😢", localChoice ? "ざんねん…" : "時間切れ", correct, null, image, q.explanation);
+  } else if (data.phase === "final") {
+    const medal = { 1: "🥇", 2: "🥈", 3: "🥉" }[mine && mine.rank] || "🏆";
+    if (mine) notice(medal, `あなたは ${mine.rank}位！`, "TVで最終結果を見てね", `${mine.score}点`);
+    else notice("🏆", "最終発表", "TVで最終結果を見てね");
   } else {
-    notice("⏳", "待機中", "次の問題を待っています");
+    const done = c.asked >= c.total;
+    notice("⏳", done ? `全${c.total}問 終了！` : "待機中", done ? "最終発表を待っています" : "次の問題を待っています");
   }
 }
 

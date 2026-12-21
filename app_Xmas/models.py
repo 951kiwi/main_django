@@ -91,11 +91,8 @@ class Question(models.Model):
 
     explanation = models.TextField("解説", blank=True, help_text="正解発表のときにTVとスマホに出ます")
 
-    # 正解者に早い順で入る点（全部同じにすれば、速さに関係なく同じ点）
-    points_1st = models.PositiveIntegerField("1位", default=10)
-    points_2nd = models.PositiveIntegerField("2位", default=5)
-    points_3rd = models.PositiveIntegerField("3位", default=3)
-    points_other = models.PositiveIntegerField("4位以下の正解者", default=1)
+    # 正解した人に入る点（回答の速さは関係ない）
+    points = models.PositiveIntegerField("正解の点", default=10)
 
     # 動画問題（videoがあれば 動画 → 回答 → 答えの動画 → 正解発表 の流れになる）
     video = models.FileField(
@@ -152,16 +149,6 @@ class Question(models.Model):
             f.storage.delete(f.name)
         return result
 
-    @property
-    def flat_points(self):
-        """速さに関係なく正解者全員が同じ点か"""
-        return self.points_1st == self.points_2nd == self.points_3rd == self.points_other
-
-    def points_for(self, rank):
-        return {1: self.points_1st, 2: self.points_2nd, 3: self.points_3rd}.get(
-            rank, self.points_other
-        )
-
     def __str__(self):
         return self.text[:20]
 
@@ -193,6 +180,19 @@ class QuizState(models.Model):
     started_at = models.DateTimeField(null=True, blank=True)  # 回答開始時刻（動画問題では動画が終わる時刻）
     show_answer = models.BooleanField(default=False)  # ← 正解表示中か
     show_answer_video = models.BooleanField(default=False)  # 答えの動画を再生中か
+    show_final = models.BooleanField(default=False)  # 最終発表を表示中か
+    total_questions = models.PositiveIntegerField(default=10)  # 全部で何問出すか
+    asked_ids = models.JSONField(default=list, blank=True)  # 出した問題のID（出した順）
+
+    @property
+    def asked_count(self):
+        return len(self.asked_ids)
+
+    @property
+    def question_number(self):
+        """今の問題が第何問か"""
+        q = self.current_question
+        return self.asked_ids.index(q.id) + 1 if q and q.id in self.asked_ids else None
 
     @property
     def video_starts_at(self):
@@ -208,7 +208,9 @@ class QuizState(models.Model):
         return self.started_at + timedelta(seconds=self.current_question.time_limit)
 
     def phase(self, now):
-        """waiting → (ready → video) → answering → closed → (answer_video) → result"""
+        """waiting → (ready → video) → answering → closed → (answer_video) → result → … → final"""
+        if self.show_final:
+            return "final"
         if not self.current_question:
             return "waiting"
         if self.show_answer:
@@ -228,6 +230,9 @@ class QuizState(models.Model):
         # 出し直した問題だけ回答を消す（ほかの問題で得た点は残す）
         Answer.objects.filter(question=question).delete()
         self.current_question = question
+        if question.id not in self.asked_ids:
+            self.asked_ids = [*self.asked_ids, question.id]
+        self.show_final = False
         self.started_at = now
         if question.video:
             self.started_at += timedelta(
@@ -240,7 +245,7 @@ class QuizState(models.Model):
 
     @transaction.atomic
     def reveal(self):
-        """正解を発表し、正解者に早い順で点を付ける"""
+        """正解を発表し、正解者全員に点を付ける"""
         self.is_accepting = False
         self.show_answer = True
         self.show_answer_video = False
@@ -248,18 +253,30 @@ class QuizState(models.Model):
         q = self.current_question
         answers = Answer.objects.filter(question=q).exclude(player__name=ADMIN_PLAYER_NAME)
         answers.exclude(choice=q.correct).update(points=0)
-        correct = answers.filter(choice=q.correct).order_by("answered_at", "id")
-        for rank, answer in enumerate(correct, 1):
-            answer.points = q.points_for(rank)
-            answer.save(update_fields=["points"])
+        answers.filter(choice=q.correct).update(points=q.points)
 
     def wait(self):
+        self.show_final = False
         self.current_question = None
         self.started_at = None
         self.is_accepting = False
         self.show_answer = False
         self.show_answer_video = False
         self.save()
+
+    def final(self):
+        """最終発表（得点表を順位で発表する）"""
+        self.wait()
+        self.show_final = True
+        self.save()
+
+    @transaction.atomic
+    def reset(self):
+        """得点・回答・出題数をすべて0に戻す"""
+        Answer.objects.all().delete()
+        Player.objects.update(adjustment=0)
+        self.asked_ids = []
+        self.wait()
 
 # Create your models here.
 class Link(models.Model):

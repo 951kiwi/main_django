@@ -43,18 +43,9 @@ input[type=file] { max-width: 100%; min-height: 44px; font: inherit; }
     <div class="grid">
       {% include "app_Xmas/_field.html" with field=form.correct %}
       {% include "app_Xmas/_field.html" with field=form.time_limit %}
+      {% include "app_Xmas/_field.html" with field=form.points %}
     </div>
     {% include "app_Xmas/_field.html" with field=form.explanation %}
-  </section>
-  <section class="card">
-    <h2>点数（正解した早い順）</h2>
-    <p class="muted">4つとも同じ点にすると、速さに関係なく正解者全員にその点が入ります。</p>
-    <div class="grid small">
-      {% include "app_Xmas/_field.html" with field=form.points_1st %}
-      {% include "app_Xmas/_field.html" with field=form.points_2nd %}
-      {% include "app_Xmas/_field.html" with field=form.points_3rd %}
-      {% include "app_Xmas/_field.html" with field=form.points_other %}
-    </div>
   </section>
   <section class="card">
     <h2>動画（使う問題だけ）</h2>
