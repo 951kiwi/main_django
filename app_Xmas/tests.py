@@ -124,6 +124,23 @@ class XmasQuizTests(TestCase):
         self.join("P2")
         self.assertEqual(self.answer("B").status_code, 409)
 
+    # ----- 選択肢の画像 -----
+    def test_choice_images_shown_with_choices_and_replaced_files_removed(self):
+        png = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06"
+               b"\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00"
+               b"\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82")
+        self.q.choice_b_image = SimpleUploadedFile("ao.png", png)
+        self.q.save()
+        old = self.q.choice_b_image.name
+        self.state.start(self.q, timezone.now())
+        images = self.client.get(self.state_url).json()["question"]["images"]
+        self.assertTrue(images["B"].endswith(".png"))
+        self.assertNotIn("ao", images["B"])
+        self.assertIsNone(images["A"])
+        self.q.choice_b_image = SimpleUploadedFile("ki.png", png)
+        self.q.save()
+        self.assertFalse(self.q.choice_b_image.storage.exists(old))
+
     # ----- 動画 -----
     def test_video_phases(self):
         q = self.make_question(

@@ -121,6 +121,7 @@ def pc_state_api(request):
             question["choices"] = {
                 "A": q.choice_a, "B": q.choice_b, "C": q.choice_c, "D": q.choice_d,
             }
+            question["images"] = q.choice_images()
         if phase in ("answer_video", "result"):
             question["answer_video"] = q.answer_video.url if q.answer_video else None
         if revealed:

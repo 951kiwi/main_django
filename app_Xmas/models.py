@@ -22,6 +22,10 @@ def question_video_path(instance, filename):
     return f"xmas/questions/{uuid.uuid4().hex}{os.path.splitext(filename)[1].lower()}"
 
 
+def choice_image_path(instance, filename):
+    return f"xmas/choices/{uuid.uuid4().hex}{os.path.splitext(filename)[1].lower()}"
+
+
 class PlayerQuerySet(models.QuerySet):
     def participants(self):
         return self.exclude(name=ADMIN_PLAYER_NAME)
@@ -106,7 +110,25 @@ class Question(models.Model):
         help_text="空なら、問題の動画の続きを流します",
     )
 
-    VIDEO_FIELDS = ("video", "answer_video")
+    # 選択肢の画像（どのボールか分かるように）
+    choice_a_image = models.ImageField("Aの画像", upload_to=choice_image_path, blank=True)
+    choice_b_image = models.ImageField("Bの画像", upload_to=choice_image_path, blank=True)
+    choice_c_image = models.ImageField("Cの画像", upload_to=choice_image_path, blank=True)
+    choice_d_image = models.ImageField("Dの画像", upload_to=choice_image_path, blank=True)
+
+    FILE_FIELDS = (
+        "video", "answer_video",
+        "choice_a_image", "choice_b_image", "choice_c_image", "choice_d_image",
+    )
+
+    def choice_images(self):
+        return {
+            key: (image.url if image else None)
+            for key, image in (
+                ("A", self.choice_a_image), ("B", self.choice_b_image),
+                ("C", self.choice_c_image), ("D", self.choice_d_image),
+            )
+        }
 
     def clean(self):
         if self.video and not self.video_seconds:
@@ -116,13 +138,13 @@ class Question(models.Model):
         old = Question.objects.filter(pk=self.pk).first() if self.pk else None
         super().save(*args, **kwargs)
         if old:
-            for name in self.VIDEO_FIELDS:
+            for name in self.FILE_FIELDS:
                 old_file = getattr(old, name)
                 if old_file and old_file.name != getattr(self, name).name:
                     old_file.storage.delete(old_file.name)
 
     def delete(self, *args, **kwargs):
-        files = [getattr(self, name) for name in self.VIDEO_FIELDS if getattr(self, name)]
+        files = [getattr(self, name) for name in self.FILE_FIELDS if getattr(self, name)]
         result = super().delete(*args, **kwargs)
         for f in files:
             f.storage.delete(f.name)
