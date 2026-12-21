@@ -222,7 +222,7 @@ function render(data) {
   $("message").textContent = "";
   const sent = localChoice ? `あなたの回答は ${localChoice} です` : "今回は未回答です";
   if (data.phase === "ready" || data.phase === "video") {
-    notice("📺", "TVを見てね", "動画が終わったら回答できます");
+    notice("📺", "TVを見てね", q.video_while_answering ? "まもなく回答できます" : "動画が終わったら回答できます");
   } else if (data.phase === "closed") {
     notice("✋", "回答終了", sent);
   } else if (data.phase === "answer_video") {
@@ -230,7 +230,8 @@ function render(data) {
   } else if (data.phase === "result") {
     const correct = `正解は ${q.correct}. ${q.choices[q.correct]}`;
     const image = q.images && q.images[q.correct];
-    if (mine && mine.is_correct) notice("🎉", "正解！", correct, `+${mine.points}点`, image, q.explanation);
+    const title = q.speed_points.length && mine && mine.order ? `正解！ ${mine.order}番目` : "正解！";
+    if (mine && mine.is_correct) notice("🎉", title, correct, `+${mine.points}点`, image, q.explanation);
     else notice("😢", localChoice ? "ざんねん…" : "時間切れ", correct, null, image, q.explanation);
   } else if (data.phase === "final") {
     const medal = { 1: "🥇", 2: "🥈", 3: "🥉" }[mine && mine.rank] || "🏆";

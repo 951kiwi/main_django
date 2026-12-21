@@ -62,6 +62,12 @@ def pc_state_api(request):
 
     players = []
     participants = list(Player.objects.participants().with_score())
+    # 何番目に正解したか（早い順の点の問題で使う）
+    participant_ids = {p.id for p in participants}
+    fastest = [
+        a.player_id for a in sorted(answers.values(), key=lambda a: (a.answered_at, a.id))
+        if revealed and a.choice == q.correct and a.player_id in participant_ids
+    ]
     for p in participants:
         answer = answers.get(p.id)
         item = {
@@ -76,6 +82,7 @@ def pc_state_api(request):
                 "choice": answer.choice if answer else None,
                 "is_correct": bool(answer) and answer.choice == q.correct,
                 "points": answer.points if answer else 0,
+                "order": fastest.index(p.id) + 1 if p.id in fastest else None,
             })
         players.append(item)
 
@@ -110,6 +117,8 @@ def pc_state_api(request):
             "text": q.text,
             "time_limit": q.time_limit,
             "points": q.points,
+            "speed_points": q.speed_point_list,
+            "video_while_answering": q.video_while_answering,
             "video": q.video.url if q.video else None,
             "video_seconds": q.video_seconds,
             "has_answer_video": bool(q.answer_video),

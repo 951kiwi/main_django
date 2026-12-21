@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 import shutil
 import tempfile
 from datetime import timedelta
@@ -79,6 +80,34 @@ class XmasQuizTests(TestCase):
         self.state.reveal()  # 2回押しても増えない
         self.assertEqual(self.scores(), {"P2": 10, "P1": 10, "P4": 10, "P5": 10, "P3": 0})
         self.assertNotIn("admin", self.scores())
+
+    def test_speed_points_by_answer_order(self):
+        q = self.make_question(speed_points="10,7,6,5")
+        self.state.start(q, timezone.now())
+        base = timezone.now()
+        order = [self.admin_player, *self.players]
+        choices = ["B", "B", "A", "B", "B", "B"]  # admin, P1, P2(不正解), P3, P4, P5
+        for i, (player, choice) in enumerate(zip(order, choices)):
+            a = Answer.objects.create(player=player, question=q, choice=choice)
+            Answer.objects.filter(id=a.id).update(answered_at=base + timedelta(seconds=i))
+        self.state.reveal()
+        self.assertEqual(self.scores(), {"P1": 10, "P3": 7, "P4": 6, "P5": 5, "P2": 0})
+        data = self.client.get(self.state_url).json()
+        self.assertEqual(data["question"]["speed_points"], [10, 7, 6, 5])
+        orders = {p["name"]: p["order"] for p in data["players"]}
+        self.assertEqual((orders["P1"], orders["P5"], orders["P2"]), (1, 4, None))
+        self.assertEqual(q.points_for(9), 5)  # 5番目以降は最後の点
+
+    def test_streaming_video_accepts_answers_while_playing(self):
+        q = self.make_question(video="xmas/q.mp4", video_while_answering=True, time_limit=60)
+        q.full_clean()  # 流しっぱなしなら止める秒数はいらない
+        now = timezone.now()
+        self.state.start(q, now)
+        self.assertEqual(self.state.phase(now + timedelta(seconds=1)), "ready")
+        self.assertEqual(self.state.video_starts_at, self.state.started_at)
+        self.assertEqual(self.state.phase(now + timedelta(seconds=4)), "answering")
+        with self.assertRaises(ValidationError):
+            self.make_question(video_while_answering=True).full_clean()
 
     def test_explanation_only_after_reveal(self):
         q = self.make_question(explanation="かいせつ")

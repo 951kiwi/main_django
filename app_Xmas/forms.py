@@ -8,8 +8,8 @@ class QuestionForm(forms.ModelForm):
         model = Question
         fields = [
             "text", "choice_a", "choice_b", "choice_c", "choice_d", "correct",
-            "explanation", "time_limit", "points",
-            "video", "video_seconds", "answer_video",
+            "explanation", "time_limit", "points", "speed_points",
+            "video", "video_while_answering", "video_seconds", "answer_video",
             "choice_a_image", "choice_b_image", "choice_c_image", "choice_d_image",
         ]
         labels = {
