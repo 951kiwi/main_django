@@ -7,7 +7,7 @@ class QuestionForm(forms.ModelForm):
     class Meta:
         model = Question
         fields = [
-            "text", "choice_a", "choice_b", "choice_c", "choice_d", "correct",
+            "text", "answer_type", "answer_text", "choice_a", "choice_b", "choice_c", "choice_d", "correct",
             "explanation", "time_limit", "points", "speed_points",
             "video", "video_while_answering", "video_seconds", "answer_video",
             "choice_a_image", "choice_b_image", "choice_c_image", "choice_d_image",

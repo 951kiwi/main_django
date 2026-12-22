@@ -19,6 +19,15 @@
 #count.done { color: #14552f; }
 .total input { width: 90px; }
 .end { margin-top: 14px; padding-top: 14px; border-top: 1px solid #dbe2e8; justify-content: space-between; }
+#marking { margin-top: 14px; padding: 14px 16px; border: 2px solid #1a5c94; border-radius: 12px; }
+#marking h3 { margin: 0 0 4px; font-size: 17px; }
+#marks { display: grid; gap: 8px; margin-top: 10px; }
+.mark { display: grid; grid-template-columns: minmax(5em, auto) minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; background: #eef2f6; }
+.mark .who { font-weight: bold; overflow-wrap: anywhere; }
+.mark .what { font-size: 20px; font-weight: bold; overflow-wrap: anywhere; }
+.mark button { min-width: 7.5em; }
+.mark.on { background: #e0f3e8; }
+.mark.on button { border-color: #14552f; background: #14552f; color: #fff; }
 .question .asked { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: #1a5c94; color: #fff; font-size: 13px; font-weight: bold; }
 {% endblock %}
 {% block content %}
@@ -51,6 +60,11 @@
     <button name="action" value="reveal" class="primary" data-phases="answering closed answer_video">正解を発表して得点を付ける</button>
     <button name="action" value="wait" data-phases="ready video answering closed answer_video result final">待機中に戻す（得点表）</button>
   </form>
+  <div id="marking" hidden>
+    <h3>入力の答え（正解の人に⭕を付ける）</h3>
+    <div class="muted" id="marking-note"></div>
+    <div id="marks" aria-live="polite"></div>
+  </div>
   <div class="row end">
     <form method="post">
       {% csrf_token %}
@@ -176,7 +190,59 @@ function makeCard(p) {
   return { card, count, note };
 }
 
+/* 入力問題の○付け */
+async function mark(id, on) {
+  try {
+    const res = await fetch(location.pathname, {
+      method: "POST",
+      headers: { "X-CSRFToken": CSRF },
+      body: new URLSearchParams({ action: "mark", answer_id: id, marked: on ? "1" : "0" })
+    });
+    if (!res.ok) throw new Error(res.status);
+  } catch (e) {
+    alert("○を付けられませんでした。もう一度押してください");
+  }
+  refresh();
+}
+
+function renderMarks(data) {
+  const q = data.question;
+  const show = !!(q && q.answer_type === "text");
+  $("marking").hidden = !show;
+  if (!show) return;
+  const answers = data.answers || [];
+  const points = q.speed_points.length ? `早い順に ${q.speed_points.join("・")}点` : `${q.points}点`;
+  $("marking-note").textContent = data.phase === "result"
+    ? `発表中です。⭕を変えると点もすぐ付け直します（${points}）`
+    : `⭕を付けた人に、正解発表で ${points} が入ります（回答 ${answers.length}件）`;
+  if (!answers.length) {
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent = "まだ答えがありません";
+    $("marks").replaceChildren(p);
+    return;
+  }
+  $("marks").replaceChildren(...answers.map(a => {
+    const row = document.createElement("div");
+    row.className = "mark" + (a.marked ? " on" : "");
+    const who = document.createElement("span");
+    who.className = "who";
+    who.textContent = a.name;
+    const what = document.createElement("span");
+    what.className = "what";
+    what.textContent = a.text;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = a.marked ? "⭕ 正解" : "⭕を付ける";
+    b.setAttribute("aria-pressed", a.marked);
+    b.onclick = () => { b.disabled = true; mark(a.id, !a.marked); };
+    row.append(who, what, b);
+    return row;
+  }));
+}
+
 function render(data) {
+  renderMarks(data);
   const q = data.question;
   $("phase").textContent = PHASE_LABEL[data.phase];
   const c = data.count;

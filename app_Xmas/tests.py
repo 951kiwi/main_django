@@ -109,6 +109,41 @@ class XmasQuizTests(TestCase):
         with self.assertRaises(ValidationError):
             self.make_question(video_while_answering=True).full_clean()
 
+    def test_text_answers_marked_by_admin(self):
+        q = Question.objects.create(text="熟語は？", answer_type="text", answer_text="安否（あんぴ）")
+        q.full_clean()
+        with self.assertRaises(ValidationError):
+            Question(text="x", answer_type="text").full_clean()  # 正解がない
+        with self.assertRaises(ValidationError):
+            Question(text="x").full_clean()  # 4択なのに選択肢がない
+        self.state.start(q, timezone.now())
+        self.join("P1")
+        quiz = reverse("Xmas:quiz")
+        self.assertEqual(self.client.post(quiz, {"text": "  "}).status_code, 400)
+        self.assertEqual(self.client.post(quiz, {"text": "あんび"}).json(), {"text": "あんび"})
+        self.assertEqual(self.client.post(quiz, {"text": " あんぴ "}).json(), {"text": "あんぴ"})  # 書き直せる
+        Answer.objects.create(player=self.players[1], question=q, text="かんばん")
+        data = self.client.get(self.state_url).json()
+        self.assertEqual((data["me"]["text"], data["question"]["answer_type"]), ("あんぴ", "text"))
+        self.assertNotIn("answers", data)  # 参加者には他の人の答えを見せない
+        self.assertNotIn("choices", data["question"])
+
+        self.login_staff()
+        p1 = Answer.objects.get(player=self.players[0], question=q)
+        answers = self.client.get(self.state_url).json()["answers"]
+        self.assertEqual([a["text"] for a in answers], ["あんぴ", "かんばん"])
+        r = self.client.post(self.admin_url, {"action": "mark", "answer_id": p1.id, "marked": "1"})
+        self.assertEqual(r.json(), {"ok": True, "marked": True})
+        self.state.reveal()
+        self.assertEqual((self.scores()["P1"], self.scores()["P2"]), (10, 0))
+        data = self.client.get(self.state_url).json()
+        self.assertEqual(data["question"]["answer_text"], "安否（あんぴ）")
+        # 発表後に○を変えても点が付け直される
+        p2 = Answer.objects.get(player=self.players[1], question=q)
+        self.client.post(self.admin_url, {"action": "mark", "answer_id": p2.id, "marked": "1"})
+        self.client.post(self.admin_url, {"action": "mark", "answer_id": p1.id, "marked": "0"})
+        self.assertEqual((self.scores()["P1"], self.scores()["P2"]), (0, 10))
+
     def test_explanation_only_after_reveal(self):
         q = self.make_question(explanation="かいせつ")
         self.state.start(q, timezone.now())
@@ -254,7 +289,8 @@ class XmasQuizTests(TestCase):
     def test_question_form(self):
         self.login_staff()
         data = {"text": "動画の問題", "choice_a": "1", "choice_b": "2", "choice_c": "3",
-                "choice_d": "4", "correct": "A", "time_limit": 10, "points": 30}
+                "choice_d": "4", "correct": "A", "time_limit": 10, "points": 30,
+                "answer_type": "choice"}
         url = reverse("Xmas:question_new")
         response = self.client.post(url, {**data, "video": SimpleUploadedFile("a.mp4", b"x")})
         self.assertContains(response, "動画を見せる秒数を入力してください")

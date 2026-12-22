@@ -75,14 +75,21 @@ class Data(models.Model):
     surprise = models.BooleanField()
 
 class Question(models.Model):
+    ANSWER_TYPES = [("choice", "4択"), ("text", "入力（設定画面で○を付ける）")]
+
     text = models.TextField()
-    choice_a = models.CharField(max_length=100)
-    choice_b = models.CharField(max_length=100)
-    choice_c = models.CharField(max_length=100)
-    choice_d = models.CharField(max_length=100)
+    answer_type = models.CharField("答え方", max_length=10, choices=ANSWER_TYPES, default="choice")
+    choice_a = models.CharField(max_length=100, blank=True)
+    choice_b = models.CharField(max_length=100, blank=True)
+    choice_c = models.CharField(max_length=100, blank=True)
+    choice_d = models.CharField(max_length=100, blank=True)
     correct = models.CharField(
-        max_length=1,
+        max_length=1, blank=True,
         choices=[('A','A'),('B','B'),('C','C'),('D','D')]
+    )
+    answer_text = models.CharField(
+        "正解（入力問題）", max_length=100, blank=True,
+        help_text="正解発表でTVとスマホに出ます。○を付けるのは設定画面で",
     )
 
     time_limit = models.PositiveIntegerField(
@@ -154,7 +161,22 @@ class Question(models.Model):
             return self.points
         return speed[min(order, len(speed)) - 1]
 
+    @property
+    def is_text(self):
+        return self.answer_type == "text"
+
     def clean(self):
+        if self.is_text:
+            if not self.answer_text.strip():
+                raise ValidationError({"answer_text": "正解を入力してください"})
+        else:
+            missing = {
+                name: "入力してください"
+                for name in ("choice_a", "choice_b", "choice_c", "choice_d", "correct")
+                if not getattr(self, name)
+            }
+            if missing:
+                raise ValidationError(missing)
         if self.video_while_answering and not self.video:
             raise ValidationError({"video": "流しっぱなしにする動画を選んでください"})
         if self.video and not self.video_while_answering and not self.video_seconds:
@@ -183,9 +205,15 @@ class Question(models.Model):
 class Answer(models.Model):
     player = models.ForeignKey(Player, on_delete=models.CASCADE)
     question = models.ForeignKey(Question, on_delete=models.CASCADE)
-    choice = models.CharField(max_length=1)
+    choice = models.CharField(max_length=1, blank=True)
+    text = models.CharField(max_length=100, blank=True)  # 入力問題の答え
+    marked = models.BooleanField(default=False)  # 入力問題で設定画面から○を付けたか
     answered_at = models.DateTimeField(auto_now_add=True)
     points = models.PositiveIntegerField(default=0)  # 正解発表のときに確定する
+
+    @property
+    def is_correct(self):
+        return self.marked if self.question.is_text else self.choice == self.question.correct
 
     class Meta:
         constraints = [
@@ -278,10 +306,15 @@ class QuizState(models.Model):
         self.show_answer = True
         self.show_answer_video = False
         self.save()
+        self.score()
+
+    def score(self):
+        """今の問題の点を付け直す（入力問題で発表後に○を変えたときも呼ぶ）"""
         q = self.current_question
         answers = Answer.objects.filter(question=q).exclude(player__name=ADMIN_PLAYER_NAME)
-        answers.exclude(choice=q.correct).update(points=0)
-        correct = answers.filter(choice=q.correct).order_by("answered_at", "id")
+        is_correct = {"marked": True} if q.is_text else {"choice": q.correct}
+        answers.exclude(**is_correct).update(points=0)
+        correct = answers.filter(**is_correct).order_by("answered_at", "id")
         if not q.speed_point_list:
             correct.update(points=q.points)
             return
