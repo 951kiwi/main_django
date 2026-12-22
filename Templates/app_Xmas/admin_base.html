@@ -56,10 +56,34 @@ input[type=text], input[type=number], select, textarea {
 .message { margin: 0 0 12px; padding: 12px 16px; border-radius: 10px; background: #e0f3e8; color: #14552f; font-weight: bold; }
 .message.error, .errorlist { background: #fdecea; color: #a02417; }
 .errorlist { margin: 6px 0; padding: 8px 12px; border-radius: 8px; list-style: none; font-weight: bold; }
+/* ESP32 TCP Host から開いたとき: 左にアプリの幅だけ空ける */
+body.is-docked { padding-left: var(--dock-width); }
+body.is-docked .page { max-width: none; padding: 20px 28px 60px; }
+.app-dock { position: fixed; inset: 0 auto 0 0; width: var(--dock-width); display: grid; place-items: center; background: #0b1220; color: #34465f; font-weight: 800; letter-spacing: 0.08em; }
+#app-close { position: fixed; top: 14px; right: 18px; z-index: 10; min-height: 48px; padding: 8px 20px; border: 0; border-radius: 12px; background: #b83227; color: #fff; font-size: 17px; box-shadow: 0 4px 14px #0003; }
+body.is-docked .head { padding-right: 150px; }
 {% block css %}{% endblock %}
 </style>
 </head>
-<body>
+<body{% if dock_width %} class="is-docked" style="--dock-width: {{ dock_width }}px"{% endif %}>
+{% if dock_width %}
+<aside class="app-dock" aria-hidden="true">ESP32 TCP Host</aside>
+<button type="button" id="app-close">✕ 閉じる</button>
+<script>
+document.getElementById("app-close").addEventListener("click", async e => {
+  if (!confirm("TV画面と設定画面を閉じます。よろしいですか？")) return;
+  e.target.disabled = true;
+  try {
+    await fetch("{% url 'Xmas:admin' %}", {
+      method: "POST",
+      headers: { "X-CSRFToken": "{{ csrf_token }}" },
+      body: new URLSearchParams({ action: "undock" })
+    });
+  } catch (err) { /* 閉じるのはソフトなので、失敗しても続ける */ }
+  document.title = "XMAS_CLOSE";  // ESP32 TCP Host がこのタイトルを見て、TVと設定画面を閉じる
+});
+</script>
+{% endif %}
 <div class="page">
 {% for m in messages %}<p class="message {{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
 {% block content %}{% endblock %}

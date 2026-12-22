@@ -270,6 +270,21 @@ class XmasQuizTests(TestCase):
         self.assertEqual(set(self.scores().values()), {0})
         self.assertEqual((data["phase"], data["count"]["asked"]), ("waiting", 0))
 
+    def test_dock_for_esp32_host(self):
+        self.login_staff()
+        self.assertNotContains(self.client.get(self.admin_url), 'id="app-close"')
+        response = self.client.get(self.admin_url + "?dock=640")
+        self.assertContains(response, "--dock-width: 640px")
+        self.assertContains(response, 'id="app-close"')
+        # ボタン操作や問題の編集に移っても左の空きは残る
+        self.assertContains(self.client.get(self.admin_url), "--dock-width: 640px")
+        self.assertContains(self.client.get(reverse("Xmas:question_new")), "--dock-width: 640px")
+        self.assertContains(self.client.get(self.admin_url + "?dock=99999"), "--dock-width: 900px")
+        # 閉じるボタンで解除
+        r = self.client.post(self.admin_url, {"action": "undock"})
+        self.assertEqual(r.json()["title"], "XMAS_CLOSE")
+        self.assertNotContains(self.client.get(self.admin_url), 'id="app-close"')
+
     def test_question_count(self):
         second = self.make_question()
         count = lambda: self.client.get(self.state_url).json()["count"]
