@@ -38,7 +38,7 @@
       <div id="music-message" class="music-message"></div>
     </div>
   </section>
-</div><div class="tv-header-right"><time id="tv-clock" class="tv-clock" aria-label="現在時刻">--:--:--</time><div id="mode-label" class="mode-pill">READY</div></div></header>
+</div><div class="tv-header-right"><div id="focus-lamp" class="focus-lamp is-off" role="status" aria-live="polite" title="テンキー入力の受付状態"><i></i><span>KEY OFF</span></div><time id="tv-clock" class="tv-clock" aria-label="現在時刻">--:--:--</time><div id="mode-label" class="mode-pill">READY</div></div></header>
   <div class="game-stage">
   <section id="pinball-panel" class="pinball-panel hidden" aria-label="ピンボール抽選台">
     <div class="pinball-heading"><small>PINBALL DROP · 1–15</small><strong id="pinball-range">1 – 15</strong><span id="pinball-result">玉を落とすキー 1〜5</span></div>
@@ -73,7 +73,7 @@
 {% endblock %}
 {% block scripts %}
 <script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
-<script src="/static/bingo/js/tv.js?v=20261222-1" defer></script>
+<script src="/static/bingo/js/tv.js?v=20261223-1" defer></script>
 <script src="/static/bingo/js/spotify-screensaver.js?v=20261222-1" defer></script>
 <script src="/static/bingo/js/participant-tv.js?v=20261222-1" defer></script>
 <script type="module">

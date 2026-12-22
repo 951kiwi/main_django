@@ -684,3 +684,13 @@ body.admin-body.is-docked .admin-toast{left:calc(var(--dock-width) + (100vw - va
 @keyframes bonus-glow{to{text-shadow:0 0 40px #ffe08a,0 0 120px #ff9b3d;transform:scale(1.05)}}
 @keyframes bonus-cell{50%{transform:scale(1.35);box-shadow:0 0 30px #ffd166}}
 @media (prefers-reduced-motion:reduce){.bonus-overlay,.bonus-card,.bonus-card strong,.number-cell.bonus-new{animation-duration:.01s;animation-iteration-count:1}}
+
+/* Top-right lamp: is the TV window focused (numpad keys reach the page)? */
+.focus-lamp{display:inline-flex;align-items:center;gap:7px;padding:4px 11px 4px 8px;border-radius:999px;border:1px solid #ffffff2a;background:#0008;font:800 clamp(11px,.85vw,15px)/1 Consolas,"Courier New",monospace;letter-spacing:.08em;white-space:nowrap}
+.focus-lamp i{width:clamp(11px,.9vw,16px);height:clamp(11px,.9vw,16px);border-radius:50%;flex:0 0 auto}
+.focus-lamp.is-on{color:#b8ffcf;border-color:#36e36f66}
+.focus-lamp.is-on i{background:#36e36f;box-shadow:0 0 6px #36e36f,0 0 14px #36e36f99}
+.focus-lamp.is-off{color:#ffc2b8;border-color:#ff5d4d88}
+.focus-lamp.is-off i{background:#ff4d3d;box-shadow:0 0 6px #ff4d3d,0 0 16px #ff4d3daa;animation:focus-lamp-blink 1s steps(2,end) infinite}
+@keyframes focus-lamp-blink{50%{opacity:.25}}
+@media(max-width:700px){.focus-lamp span{display:none}.focus-lamp{padding:4px}}
