@@ -58,7 +58,9 @@ def pc_state_api(request):
     q = state.current_question if state else None
     revealed = phase == "result"
 
-    answers = {a.player_id: a for a in Answer.objects.filter(question=q)} if q else {}
+    answers = {
+        a.player_id: a for a in Answer.objects.filter(question=q).select_related("question", "player")
+    } if q else {}
 
     players = []
     participants = list(Player.objects.participants().with_score())
@@ -66,7 +68,7 @@ def pc_state_api(request):
     participant_ids = {p.id for p in participants}
     fastest = [
         a.player_id for a in sorted(answers.values(), key=lambda a: (a.answered_at, a.id))
-        if revealed and a.choice == q.correct and a.player_id in participant_ids
+        if revealed and a.is_correct and a.player_id in participant_ids
     ]
     for p in participants:
         answer = answers.get(p.id)
@@ -80,7 +82,8 @@ def pc_state_api(request):
         if revealed:
             item.update({
                 "choice": answer.choice if answer else None,
-                "is_correct": bool(answer) and answer.choice == q.correct,
+                "is_correct": bool(answer) and answer.is_correct,
+                "text": answer.text if answer else None,
                 "points": answer.points if answer else 0,
                 "order": fastest.index(p.id) + 1 if p.id in fastest else None,
             })
@@ -104,6 +107,7 @@ def pc_state_api(request):
             "id": me.id,
             "name": me.name,
             "choice": answers[me.id].choice if me.id in answers else None,
+            "text": answers[me.id].text if me.id in answers else None,
         }
 
     if q:
@@ -116,6 +120,7 @@ def pc_state_api(request):
             "id": q.id,
             "text": q.text,
             "time_limit": q.time_limit,
+            "answer_type": q.answer_type,
             "points": q.points,
             "speed_points": q.speed_point_list,
             "video_while_answering": q.video_while_answering,
@@ -124,7 +129,7 @@ def pc_state_api(request):
             "has_answer_video": bool(q.answer_video),
         }
         # 動画を見ている間は選択肢も見せない
-        if phase not in ("ready", "video"):
+        if phase not in ("ready", "video") and not q.is_text:
             question["choices"] = {
                 "A": q.choice_a, "B": q.choice_b, "C": q.choice_c, "D": q.choice_d,
             }
@@ -134,6 +139,14 @@ def pc_state_api(request):
         if revealed:
             question["correct"] = q.correct
             question["explanation"] = q.explanation
+            question["answer_text"] = q.answer_text
+        # 設定画面で○を付けるため、入力問題の答えは管理者にだけ発表前から見せる
+        if q.is_text and request.user.is_staff:
+            data["answers"] = [
+                {"id": a.id, "name": a.player.name, "text": a.text, "marked": a.marked}
+                for a in sorted(answers.values(), key=lambda a: (a.answered_at, a.id))
+                if a.player_id in participant_ids
+            ]
         data["question"] = question
 
     return JsonResponse(data)
@@ -145,14 +158,32 @@ def quiz_view(request):
     if request.method == "POST":
         if not player:
             return JsonResponse({"error": "もう一度名前を入力してください"}, status=403)
-        choice = request.POST.get("choice")
-        if choice not in ("A", "B", "C", "D"):
-            return JsonResponse({"error": "選択肢が正しくありません"}, status=400)
         state = QuizState.objects.select_related("current_question").first()
         if not state or state.phase(timezone.now()) != "answering":
             return JsonResponse({"error": "回答の受付は終わりました"}, status=409)
+        q = state.current_question
+
+        if q.is_text:
+            # 入力問題は締め切りまで書き直せる
+            text = request.POST.get("text", "").strip()
+            if not text:
+                return JsonResponse({"error": "答えを入力してください"}, status=400)
+            if len(text) > 50:
+                return JsonResponse({"error": "50文字までで入力してください"}, status=400)
+            answer, created = Answer.objects.get_or_create(
+                player=player, question=q, defaults={"text": text}
+            )
+            if not created and answer.text != text:
+                answer.text = text
+                answer.marked = False
+                answer.save(update_fields=["text", "marked"])
+            return JsonResponse({"text": answer.text})
+
+        choice = request.POST.get("choice")
+        if choice not in ("A", "B", "C", "D"):
+            return JsonResponse({"error": "選択肢が正しくありません"}, status=400)
         answer, _ = Answer.objects.get_or_create(
-            player=player, question=state.current_question, defaults={"choice": choice}
+            player=player, question=q, defaults={"choice": choice}
         )
         return JsonResponse({"choice": answer.choice})
 
@@ -253,6 +284,17 @@ def adminpage(request):
             )
             Player.objects.filter(id=player.id).update(adjustment=F("adjustment") + diff)
             return JsonResponse({"ok": True})
+
+        if action == "mark":
+            # 入力問題の答えに○を付ける／外す。発表後に変えたら点も付け直す
+            answer = get_object_or_404(
+                Answer, id=request.POST.get("answer_id"), question=state.current_question
+            )
+            answer.marked = request.POST.get("marked") == "1"
+            answer.save(update_fields=["marked"])
+            if state.phase(timezone.now()) == "result":
+                state.score()
+            return JsonResponse({"ok": True, "marked": answer.marked})
 
         if action in CONTROL_ACTIONS:
             _control_quiz(request, action, state)

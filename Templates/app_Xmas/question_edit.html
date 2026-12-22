@@ -23,6 +23,10 @@ input[type=file] { max-width: 100%; min-height: 44px; font: inherit; }
     <p class="muted">選択肢の画像はなくてもかまいません。あるとTVとスマホのボタンに出ます。</p>
     {% include "app_Xmas/_field.html" with field=form.text %}
     <div class="grid">
+      {% include "app_Xmas/_field.html" with field=form.answer_type %}
+      <div data-for="text">{% include "app_Xmas/_field.html" with field=form.answer_text %}</div>
+    </div>
+    <div class="grid" data-for="choice">
       <div>
         {% include "app_Xmas/_field.html" with field=form.choice_a %}
         {% include "app_Xmas/_field.html" with field=form.choice_a_image %}
@@ -41,7 +45,7 @@ input[type=file] { max-width: 100%; min-height: 44px; font: inherit; }
       </div>
     </div>
     <div class="grid">
-      {% include "app_Xmas/_field.html" with field=form.correct %}
+      <div data-for="choice">{% include "app_Xmas/_field.html" with field=form.correct %}</div>
       {% include "app_Xmas/_field.html" with field=form.time_limit %}
       {% include "app_Xmas/_field.html" with field=form.points %}
       {% include "app_Xmas/_field.html" with field=form.speed_points %}
@@ -60,6 +64,14 @@ input[type=file] { max-width: 100%; min-height: 44px; font: inherit; }
 </form>
 <script>
 /* 選んだ動画をその場で確認し、見せる秒数が空なら動画の長さを入れる */
+/* 答え方に合わない欄は隠す */
+const answerType = document.getElementById("id_answer_type");
+function showAnswerFields() {
+  document.querySelectorAll("[data-for]").forEach(el => { el.hidden = el.dataset.for !== answerType.value; });
+}
+answerType.addEventListener("change", showAnswerFields);
+showAnswerFields();
+
 for (const name of ["video", "answer_video"]) {
   const input = document.getElementById("id_" + name);
   const preview = document.createElement("video");

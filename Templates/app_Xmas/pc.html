@@ -63,6 +63,11 @@ body {
 #choices.revealed .choice.correct { opacity: 1; border-color: #ffd166; background: #1d7a46; color: #fff; }
 #choices.revealed .choice.correct b { background: #ffd166; color: #22303f; }
 
+#text-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; padding: 1.5rem; border-radius: 1.4rem; background: #ffffff14; text-align: center; }
+#text-panel .label { font-size: 2.4rem; font-weight: bold; }
+#text-panel .answer { font-size: 5rem; font-weight: bold; color: #ffd166; overflow-wrap: anywhere; }
+#text-panel .sub { font-size: 1.8rem; }
+.player .note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #explanation { margin: 0; padding: 1rem 1.6rem; border-radius: 1rem; background: #ffffff18; font-size: 1.9rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 #timer { display: flex; align-items: center; gap: 1.5rem; }
 #time-left { min-width: 4.5rem; text-align: right; font-size: 3.4rem; font-weight: bold; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -175,6 +180,11 @@ body.final { grid-template-rows: auto minmax(0, 1fr); }
       <video id="video" playsinline></video>
       <div id="countdown" hidden></div>
       <div id="video-error" hidden>動画を読み込めませんでした</div>
+    </div>
+    <div id="text-panel" hidden>
+      <div class="label" id="text-label"></div>
+      <div class="answer" id="text-answer" hidden></div>
+      <div class="sub" id="text-sub"></div>
     </div>
     <div id="choices" hidden>
       {% for c in "ABCD" %}<div class="choice" id="{{ c }}"><b>{{ c }}</b><img alt="" hidden><span></span></div>{% endfor %}
@@ -340,6 +350,16 @@ function render(data) {
   $("video-box").hidden = !(hasVideo || (q && q.has_answer_video));
   $("countdown").hidden = phase !== "ready";
   $("choices").hidden = !q || !q.choices || videoOnly;
+  // 入力問題: 回答中は「スマホに入力」、発表で正解の文字を大きく出す
+  const isText = !!(q && q.answer_type === "text");
+  $("text-panel").hidden = !isText || videoOnly;
+  if (isText) {
+    const answered = data.players.filter(p => p.answered).length;
+    $("text-label").textContent = revealed ? "正解は…" : phase === "answering" ? "📱 スマホに答えを入力してね" : "✋ 回答終了";
+    $("text-answer").hidden = !revealed;
+    $("text-answer").textContent = revealed ? q.answer_text : "";
+    $("text-sub").textContent = revealed ? "" : `回答 ${answered} / ${data.players.length}人`;
+  }
   $("body").classList.toggle("with-video", !$("video-box").hidden);
   $("choices").classList.toggle("revealed", revealed);
   if (q && q.choices) {
@@ -372,7 +392,9 @@ function renderPlayers(data, revealed) {
     let note = `${p.rank}位`;
     if (revealed) {
       card.classList.add(p.is_correct ? "correct-player" : "wrong-player");
-      note = p.is_correct ? (data.question.speed_points.length ? `${p.order}番目 +${p.points}点` : `正解 +${p.points}点`) : (p.choice ? `${p.choice} を選択` : "未回答");
+      const typed = data.question.answer_type === "text";
+      note = typed ? (p.text ? `${p.is_correct ? "⭕" : "❌"}「${p.text}」${p.is_correct ? ` +${p.points}点` : ""}` : "未回答")
+        : p.is_correct ? (data.question.speed_points.length ? `${p.order}番目 +${p.points}点` : `正解 +${p.points}点`) : (p.choice ? `${p.choice} を選択` : "未回答");
     } else if (showNote && p.answered) {
       card.classList.add("answered");
       note = "回答済み";
