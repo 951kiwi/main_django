@@ -85,3 +85,28 @@ class TvRerollAfterDrawTests(TestCase):
         self.assertFalse(state_payload(BingoGame.objects.get(pk=self.game.pk))["drawn_this_set"])
         res = self.client.post("/bingo/api/tv/reroll/", "{}", content_type="application/json")
         self.assertEqual(res.status_code, 400)
+
+
+class ManualNumberTests(TestCase):
+    """管理画面で有効にした番号は "manual" として記録され、TVで演出できる。"""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.game = get_game()
+        admin = get_user_model().objects.create_user("admin", password="x", is_staff=True)
+        self.client.force_login(admin)
+
+    def post(self, number, drawn):
+        return self.client.post("/bingo/api/admin/number/state/", {"number": number, "drawn": drawn},
+                                content_type="application/json")
+
+    def test_manual_draw_is_marked_and_shown_in_tv_state(self):
+        self.assertEqual(self.post(12, True).status_code, 200)
+        self.assertEqual(BingoDraw.objects.get(game=self.game).mode, "manual")
+        draws = self.client.get("/bingo/api/tv/state/").json()["draws"]
+        self.assertEqual([(d["number"], d["mode"]) for d in draws], [(12, "manual")])
+
+    def test_undo_removes_the_draw(self):
+        self.post(12, True)
+        self.post(12, False)
+        self.assertFalse(BingoDraw.objects.filter(game=self.game).exists())

@@ -199,7 +199,7 @@ def set_number_state(request):
         BingoDraw.objects.get_or_create(
             game=game,
             number=number_obj,
-            defaults={"card_slot": 0, "mode": game.active_mode},
+            defaults={"card_slot": 0, "mode": "manual"},
         )
     else:
         BingoDraw.objects.filter(game=game, number=number_obj).delete()

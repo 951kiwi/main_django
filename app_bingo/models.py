@@ -66,7 +66,8 @@ class BingoDraw(models.Model):
     game = models.ForeignKey(BingoGame, on_delete=models.CASCADE, related_name="draws")
     number = models.ForeignKey(BingoNumber, on_delete=models.PROTECT, related_name="draws")
     card_slot = models.PositiveSmallIntegerField()
-    mode = models.CharField(max_length=12, choices=MODE_CHOICES)
+    # manual: 管理画面で番号を有効にした（クイズのごほうびなど）。TVで大きく演出する
+    mode = models.CharField(max_length=12, choices=MODE_CHOICES + [("manual", "管理画面で追加")])
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

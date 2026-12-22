@@ -105,6 +105,25 @@ body.waiting .player .score { font-size: 4rem; }
 body.waiting .player .note { font-size: 1.6rem; }
 #empty { font-size: 1.8rem; }
 
+/* ===== 報酬（ビンゴの景品を強くするクイズ）: 最初の待機画面に出す ===== */
+#rewards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2rem; width: min(100%, 110rem); margin: 0 auto; }
+.reward { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 1.4rem 1rem; border-radius: 1.4rem; background: #ffffff14; border: 0.25rem solid #ffffff30; text-align: center; opacity: 0; animation: final-in 0.7s ease-out forwards; }
+.reward .rank { font-size: 2.4rem; font-weight: bold; }
+.reward .icon { font-size: 4rem; line-height: 1; }
+.reward .what { font-size: 2rem; font-weight: bold; line-height: 1.35; }
+.reward.r1 { background: #ffd16626; border-color: #ffd166; }
+.reward.r1 .rank, .reward.r1 .what b { color: #ffd166; }
+.reward.r2 { border-color: #e3e8ee; }
+.reward.r3 { border-color: #f0c8a0; }
+.reward.r5 { background: none; border-style: dashed; }
+#rewards-title { margin: 0; text-align: center; font-size: 2.2rem; color: #ffd166; }
+/* ごほうびを出している間は、得点表を普段の大きさに戻して上から並べる（重ならないように） */
+body.waiting.intro #players { align-content: start; gap: 0.9rem; }
+body.waiting.intro .player { min-width: 11rem; max-width: 18rem; padding: 0.7rem 1.1rem; }
+body.waiting.intro .player .name { font-size: 1.5rem; }
+body.waiting.intro .player .score { font-size: 2.1rem; }
+body.waiting.intro .player .note { font-size: 1.15rem; }
+
 /* ===== 最終発表 ===== */
 #final { display: none; min-height: 0; flex-direction: column; align-items: center; gap: 1.6rem; }
 body.final #final { display: flex; }
@@ -131,6 +150,9 @@ body.final { grid-template-rows: auto minmax(0, 1fr); }
 .final-row .rank { text-align: center; font-size: 3.4rem; }
 .final-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .final-row .score { font-variant-numeric: tabular-nums; }
+.final-row { grid-template-columns: 9rem minmax(0, 1fr) auto minmax(0, 22rem); }
+.final-row .prize { font-size: 0.5em; line-height: 1.3; padding: 0.4em 0.7em; border-radius: 0.6em; background: #12325c; color: #fff; text-align: center; overflow-wrap: anywhere; }
+.final-row .prize.none { background: none; color: #6b7a8a; }
 .final-row.first { flex-basis: 10rem; background: #ffd166; font-size: 4.2rem; box-shadow: 0 0 3rem #ffd16699; }
 .final-row.first .rank { font-size: 5rem; }
 .final-row.second { background: #e3e8ee; }
@@ -175,6 +197,8 @@ body.final { grid-template-rows: auto minmax(0, 1fr); }
 
 <div id="stage">
   <h1 id="question">次の問題を待っています</h1>
+  <h2 id="rewards-title" hidden>🎁 ビンゴの景品を強化するクイズ！ 順位でごほうび</h2>
+  <div id="rewards" hidden></div>
   <div id="body" hidden>
     <div id="video-box" hidden>
       <video id="video" playsinline></video>
@@ -341,6 +365,12 @@ function render(data) {
   document.body.classList.toggle("video-only", videoOnly);
   $("phase").textContent = PHASE_LABEL[phase];
   $("question").textContent = q ? q.text : "次の問題を待っています";
+  // まだ1問も出していない最初の画面では、順位ごとのごほうびを大きく出す
+  const showRewards = !q && phase === "waiting" && c.asked === 0;
+  $("rewards").hidden = $("rewards-title").hidden = !showRewards;
+  document.body.classList.toggle("intro", showRewards);
+  if (showRewards) { renderRewards(); $("question").textContent = "🎄 まもなくスタート！"; }
+  else $("rewards").replaceChildren();
   $("points").textContent = !q ? ""
     : q.speed_points.length ? `早い順に ${q.speed_points.join("・")}点` : `正解で ${q.points}点`;
   $("explanation").hidden = !(revealed && q.explanation);
@@ -419,6 +449,32 @@ function renderPlayers(data, revealed) {
   confettiRound = round;
 }
 
+/* ===== 報酬: 順位ごとのビンゴのごほうび ===== */
+const REWARDS = [
+  { cls: "r1", rank: "🥇 1位", icon: "🎯", html: "好きな数字を<b>1マス消せる</b>" },
+  { cls: "r2", rank: "🥈 2位", icon: "🃏", html: "特殊モードカードを<b>+2枚</b>ゲット" },
+  { cls: "r3", rank: "🥉 3位・4位", icon: "🃏", html: "特殊モードカードを<b>+1枚</b>ゲット" },
+  { cls: "r5", rank: "5位〜", icon: "🎄", html: "ビンゴ<b>ゲームスタート</b>" },
+];
+function rewardFor(rank) {
+  return rank === 1 ? "🎯 好きな数字を1マス消せる"
+    : rank === 2 ? "🃏 特殊モードカード +2枚"
+    : rank <= 4 ? "🃏 特殊モードカード +1枚" : "";
+}
+function renderRewards() {
+  if ($("rewards").childElementCount) return;
+  $("rewards").replaceChildren(...REWARDS.map((r, i) => {
+    const card = document.createElement("div");
+    card.className = "reward " + r.cls;
+    card.style.animationDelay = (200 + i * 250) + "ms";
+    const rank = document.createElement("div"); rank.className = "rank"; rank.textContent = r.rank;
+    const icon = document.createElement("div"); icon.className = "icon"; icon.textContent = r.icon;
+    const what = document.createElement("div"); what.className = "what"; what.innerHTML = r.html;
+    card.append(rank, icon, what);
+    return card;
+  }));
+}
+
 /* ===== 最終発表: 下の順位から1人ずつ出し、最後に1位 ===== */
 let finalKey = null;
 let finalTimers = [];
@@ -438,7 +494,9 @@ function renderFinal(players) {
     // 下の順位から先に出す
     const delay = 600 + (players.length - 1 - i) * STEP_MS + (p.rank === 1 ? 800 : 0);
     row.style.animationDelay = delay + "ms";
-    for (const [cls, text] of [["rank", MEDAL[p.rank] || `${p.rank}位`], ["name", p.name], ["score", `${p.score}点`]]) {
+    const prize = rewardFor(p.rank);
+    for (const [cls, text] of [["rank", MEDAL[p.rank] || `${p.rank}位`], ["name", p.name], ["score", `${p.score}点`],
+                               [prize ? "prize" : "prize none", prize || "ゲームスタート"]]) {
       const el = document.createElement("div");
       el.className = cls;
       el.textContent = text;

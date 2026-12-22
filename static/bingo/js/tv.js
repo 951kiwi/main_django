@@ -69,8 +69,34 @@
   for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.035;p.vx*=.992;p.life--;fxctx.globalAlpha=Math.max(0,p.life/p.max);fxctx.fillStyle=p.color;fxctx.beginPath();fxctx.arc(p.x,p.y,p.size,0,Math.PI*2);fxctx.fill()}
   fxctx.globalAlpha=1;if(!particles.length){cancelAnimationFrame(fxFrame);fxFrame=0;fxctx.clearRect(0,0,window.innerWidth,window.innerHeight)}
  }
+ // 管理画面で有効にした番号（mode "manual"）を大きく見せる。最初に読み込んだ分は演出しない
+ let manualSeen=null;const bonusQueue=[];let bonusShowing=false;const bonusCells=new Set();
+ function checkManualDraws(d){
+  const manual=(d.draws||[]).filter(x=>x.mode==="manual").map(x=>x.number);
+  if(manualSeen===null){manualSeen=new Set(manual);return}
+  const drawn=new Set(d.drawn_numbers||[]);
+  for(const n of manualSeen)if(!drawn.has(n))manualSeen.delete(n);  // 取り消された番号は、もう一度有効にしたらまた演出する
+  for(const n of manual)if(!manualSeen.has(n)){manualSeen.add(n);bonusQueue.push(n)}
+  if(!bonusShowing&&bonusQueue.length)showBonus();
+ }
+ async function showBonus(){
+  bonusShowing=true;const overlay=$("#bonus-overlay");
+  while(bonusQueue.length){
+   const n=bonusQueue.shift();$("#bonus-number").textContent=n;
+   overlay.classList.remove("hidden","leaving");
+   const card=overlay.querySelector(".bonus-card");card.style.animation="none";void card.offsetWidth;card.style.animation="";
+   fireworks("pinball");setTimeout(()=>fireworks("third"),900);
+   await sleep(4200);
+   overlay.classList.add("leaving");await sleep(500);overlay.classList.add("hidden");
+   // 表の再描画で消えないよう、光らせる番号を覚えておく
+   bonusCells.add(n);board.children[n-1]?.classList.add("bonus-new");setTimeout(()=>{bonusCells.delete(n);board.children[n-1]?.classList.remove("bonus-new")},3200);
+   await sleep(300);
+  }
+  bonusShowing=false;
+ }
  function render(d){
   state=d;
+  checkManualDraws(d);
   document.body.dataset.mode=d.mode||"default";
   if(orbMode!==(d.mode||"default"))setOrbMode(d.mode||"default");
   const reloadCount=$("#reload-count");
@@ -108,7 +134,7 @@
    });
   });
   const drawn=new Set(d.drawn_numbers||[]);board.innerHTML="";
-  for(let n=1;n<=75;n++){const e=document.createElement("div");e.className="number-cell"+(drawn.has(n)?" drawn":"");e.textContent=n;board.appendChild(e)}
+  for(let n=1;n<=75;n++){const e=document.createElement("div");e.className="number-cell"+(drawn.has(n)?" drawn":"")+(bonusCells.has(n)?" bonus-new":"");e.textContent=n;board.appendChild(e)}
   const slots=$("#pinball-slots");
   if(slots){
    slots.innerHTML="";

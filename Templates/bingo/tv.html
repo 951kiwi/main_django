@@ -66,13 +66,14 @@
   <section class="last-draw"><small>LAST NUMBER</small><strong id="last-number">--</strong><span id="draw-count">0 / 75</span></section>
   <section class="history-section"><div class="section-title">BINGO HISTORY <span id="remaining">75 NUMBERS LEFT</span></div><div id="number-board" class="number-board"></div></section>
   <section id="participant-tv" class="participant-tv hidden" aria-live="polite"><header><small>PLAYER BINGO STATUS</small><strong>参加者ビンゴ状況</strong></header><div id="participant-tv-list" class="participant-tv-list"></div></section>
+  <div id="bonus-overlay" class="bonus-overlay hidden" aria-live="assertive"><div class="bonus-card"><small>🎁 SPECIAL NUMBER</small><strong id="bonus-number">--</strong><span>この番号のマスをあけてください</span></div></div>
   <div id="toast" class="toast" aria-live="polite"></div>
   <div id="bass-edge" class="bass-edge" aria-hidden="true"></div>
 </main>
 {% endblock %}
 {% block scripts %}
 <script>window.SPOTIFY_NOW_PLAYING_URL = "{% url 'app_bingo:spotify_now_playing' %}";</script>
-<script src="/static/bingo/js/tv.js?v=20261213-11" defer></script>
+<script src="/static/bingo/js/tv.js?v=20261222-1" defer></script>
 <script src="/static/bingo/js/spotify-screensaver.js?v=20261222-1" defer></script>
 <script src="/static/bingo/js/participant-tv.js?v=20261222-1" defer></script>
 <script type="module">
