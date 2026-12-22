@@ -193,6 +193,25 @@ def quiz_view(request):
     return render(request, "app_Xmas/quiz.html", {"player": player})
 
 
+DOCK_SESSION_KEY = "xmas_dock"
+CLOSE_TITLE = "XMAS_CLOSE"  # ESP32 TCP Host はこのタイトルになったらTVと設定画面を閉じる
+
+
+def _dock_width(request):
+    """ESP32 TCP Host から ?dock=<幅> で開かれたら、その幅だけ左を空ける。
+
+    ボタン操作や問題の編集で画面が変わっても崩れないよう、セッションに覚えておく（?dock=0で解除）。
+    """
+    dock = request.GET.get("dock")
+    if dock is not None:
+        width = min(int(dock), 900) if dock.isascii() and dock.isdigit() else 0
+        if width:
+            request.session[DOCK_SESSION_KEY] = width
+        else:
+            request.session.pop(DOCK_SESSION_KEY, None)
+    return request.session.get(DOCK_SESSION_KEY, 0)
+
+
 CONTROL_ACTIONS = {
     "start", "wait", "final", "reset", "set_total",
     "open_answers", "close", "answer_video", "reveal",
@@ -285,6 +304,11 @@ def adminpage(request):
             Player.objects.filter(id=player.id).update(adjustment=F("adjustment") + diff)
             return JsonResponse({"ok": True})
 
+        if action == "undock":
+            # ソフトの「閉じる」: 次にふつうのブラウザで開いたときは左を空けない
+            request.session.pop(DOCK_SESSION_KEY, None)
+            return JsonResponse({"ok": True, "title": CLOSE_TITLE})
+
         if action == "mark":
             # 入力問題の答えに○を付ける／外す。発表後に変えたら点も付け直す
             answer = get_object_or_404(
@@ -304,6 +328,7 @@ def adminpage(request):
 
     data = Data.objects.first()
     return render(request, "app_Xmas/admin.html", {
+        "dock_width": _dock_width(request),
         "state": state,
         "questions": [
             # 出題済みなら第何問として出したか
@@ -323,7 +348,9 @@ def question_edit(request, question_id=None):
         form.save()
         messages.success(request, "問題を保存しました")
         return redirect("Xmas:admin")
-    return render(request, "app_Xmas/question_edit.html", {"form": form, "question": question})
+    return render(request, "app_Xmas/question_edit.html", {
+        "form": form, "question": question, "dock_width": _dock_width(request),
+    })
 
 
 def main_page(request):
