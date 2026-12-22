@@ -6,6 +6,8 @@ shared over Samba without any synchronisation.
 import os
 import re
 import secrets
+import shutil
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -167,6 +169,72 @@ def save_file(user, relative_path, chunks):
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+# 分けて送られてくる大きなファイルを、つなぎ終わるまで置く場所。
+# ユーザー名に使えない「~」で始め、どのユーザーのフォルダーとも重ならないようにする
+UPLOADS_FOLDER = "~uploads"
+UPLOAD_ID = re.compile(r"[0-9a-f]{32}")
+STALE_UPLOAD_SECONDS = 2 * 24 * 3600
+
+
+def _part(user, upload_id):
+    if not isinstance(upload_id, str) or not UPLOAD_ID.fullmatch(upload_id):
+        raise ValueError("アップロードの番号が正しくありません。")
+    folder = Path(settings.FILEUPLOADER_ROOT) / UPLOADS_FOLDER / user_root(user).name
+    return folder / f"{upload_id}.part"
+
+
+def free_space():
+    root = Path(settings.FILEUPLOADER_ROOT)
+    root.mkdir(parents=True, exist_ok=True)
+    return shutil.disk_usage(root).free
+
+
+def append_part(user, upload_id, relative_path, offset, total, chunks):
+    """
+    Add one piece of a large upload. Returns the bytes received so far.
+    When the last piece arrives, the file is moved to relative_path.
+    """
+    part = _part(user, upload_id)
+    target = resolve(user, relative_path)
+    if offset == 0:
+        part.parent.mkdir(parents=True, exist_ok=True)
+        now = time.time()
+        for old in part.parent.glob("*.part"):  # 途中でやめたアップロードの片付け
+            try:
+                if now - old.stat().st_mtime > STALE_UPLOAD_SECONDS:
+                    old.unlink()
+            except OSError:
+                pass
+        # 送る途中で書き込みに失敗しないよう、少し余裕を見て空きを確かめる
+        if total + 64 * 1024 * 1024 > free_space():
+            raise ValueError(f"NASの空き容量が足りません（空き {free_space() / 1024 ** 3:.1f} GB）。")
+        mode = "wb"
+    else:
+        size = part.stat().st_size if part.exists() else 0
+        if size != offset:
+            raise OffsetError(size)
+        mode = "ab"
+    with open(part, mode) as handle:
+        for chunk in chunks:
+            handle.write(chunk)
+        size = handle.tell()
+    if size > total:
+        part.unlink(missing_ok=True)
+        raise ValueError("送られたデータが、ファイルの大きさと合いません。")
+    if size == total:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(part, target)
+    return size
+
+
+class OffsetError(Exception):
+    """The upload has to continue from another position (after a lost connection)."""
+
+    def __init__(self, received):
+        super().__init__(received)
+        self.received = received
 
 
 def _check_visible_name(name):

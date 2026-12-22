@@ -182,6 +182,8 @@ else:
     MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 # ファイル管理の保存先。/media/ はログインなしで公開されるため、MEDIA_ROOT の外に置く
 FILEUPLOADER_ROOT = os.getenv("FILEUPLOADER_ROOT") or BASE_DIR / "nas"
+# 本番では nginx の internal な location (FILEUPLOADER_ROOT を指す) を設定し、ファイルの送信を任せる
+FILEUPLOADER_ACCEL_PREFIX = os.getenv("FILEUPLOADER_ACCEL_PREFIX", "")
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field

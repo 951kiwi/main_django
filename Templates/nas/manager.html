@@ -112,7 +112,7 @@ progress{width:100%;height:6px;margin:10px 0 4px;accent-color:var(--accent)}
 <div class="empty"><b>このフォルダーは空です</b>ファイルやフォルダーをここにドロップしてください</div>
 {% endif %}
 </div>
-<footer class="muted">1ファイル最大 {{ max_upload_mb }}MB。同じ場所に同じ名前のファイルがある場合は上書きします。</footer>
+<footer class="muted">大きなファイルも、NASの空き（あと {{ free_gb }} GB）まで送れます。同じ場所に同じ名前のファイルがある場合は上書きします。</footer>
 </main>
 </div>
 
@@ -156,10 +156,13 @@ function addFailure(path, error) {
   $("failures").append(li);
 }
 
+// 大きなファイルは 1 件ずつ、小さく分けて送る。小さなファイルはまとめて送る
+const BIG_FILE = 32 * 1024 * 1024;
 function makeBatches(items) {
   const batches = [];
   let batch = [], bytes = 0;
   for (const item of items) {
+    if (item.file.size > BIG_FILE) { batches.push([item]); continue; }
     if (batch.length && (batch.length >= BATCH_FILES || bytes + item.file.size > BATCH_BYTES)) {
       batches.push(batch); batch = []; bytes = 0;
     }
@@ -167,6 +170,48 @@ function makeBatches(items) {
   }
   if (batch.length) batches.push(batch);
   return batches;
+}
+
+function post(url, data, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.setRequestHeader("X-CSRFToken", csrf);
+    xhr.upload.onprogress = e => onProgress(e.loaded);
+    xhr.onerror = () => reject(Object.assign(new Error("通信に失敗しました。"), {retry: true}));
+    xhr.onload = () => {
+      let result = null;
+      try { result = JSON.parse(xhr.responseText); } catch (e) { /* HTMLのエラーやログイン画面 */ }
+      if (result) resolve({status: xhr.status, result});
+      else if (xhr.status === 413) reject(new Error("サーバーの容量制限を超えました。"));
+      else if (xhr.status === 200 || xhr.status === 403) reject(new Error("ログインの有効期限が切れています。ページを再読み込みしてください。"));
+      else reject(Object.assign(new Error(`サーバーエラー (${xhr.status})`), {retry: xhr.status >= 500}));
+    };
+    xhr.send(data);
+  });
+}
+
+/** 大きなファイルを順に分けて送る。通信が切れたら、サーバーが受け取った続きから送り直す */
+async function sendLarge({file, path}, onProgress) {
+  const id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const fullPath = config.folder ? config.folder + "/" + path : path;
+  let offset = 0, failures = 0;
+  while (offset < file.size || !file.size) {
+    const data = new FormData();
+    data.append("id", id); data.append("path", fullPath); data.append("offset", offset); data.append("total", file.size);
+    data.append("chunk", file.slice(offset, offset + config.chunkBytes), "chunk");
+    try {
+      const {status, result} = await post(config.chunkUrl, data, loaded => onProgress(offset + loaded));
+      if (status === 409 && typeof result.received === "number") { offset = result.received; continue; }
+      if (!result.ok) throw new Error(result.error || `サーバーエラー (${status})`);
+      offset = result.received; failures = 0;
+      onProgress(offset);
+      if (result.done) return;
+    } catch (error) {
+      if (!error.retry || ++failures > 5) throw error;
+      await new Promise(resolve => setTimeout(resolve, 2000 * failures));
+    }
+  }
 }
 
 function sendBatch(batch, onProgress) {
@@ -203,7 +248,7 @@ async function runUpload(items, unreadable) {
 
   const ready = items.filter(({file, path}) => {
     if (JUNK.test(file.name)) { skipped++; return false; }
-    if (file.size > config.maxBytes) { fail(path, "ファイルサイズが上限を超えています。"); return false; }
+    if (file.size > config.maxBytes) { fail(path, `1ファイルの上限（${Math.floor(config.maxBytes / 1024 ** 3)}GB）を超えています。`); return false; }
     return true;
   });
 
@@ -220,9 +265,13 @@ async function runUpload(items, unreadable) {
     const index = next++, batch = batches[index];
     const batchBytes = batch.reduce((sum, item) => sum + item.file.size, 0);
     try {
-      const result = await sendBatch(batch, loaded => { sentBytes[index] = Math.min(loaded, batchBytes); show(); });
-      uploaded += result.uploaded.length;
-      result.failed.forEach(item => fail(item.path, item.error));
+      const progress = loaded => { sentBytes[index] = Math.min(loaded, batchBytes); show(); };
+      if (batch[0].file.size > BIG_FILE) { await sendLarge(batch[0], progress); uploaded++; }
+      else {
+        const result = await sendBatch(batch, progress);
+        uploaded += result.uploaded.length;
+        result.failed.forEach(item => fail(item.path, item.error));
+      }
     } catch (error) {
       batch.forEach(item => fail(item.path, error.message));
     }
