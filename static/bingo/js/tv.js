@@ -165,6 +165,20 @@
   document.body.classList.remove("is-opening");
   document.querySelector(".tv-shell")?.classList.remove("scene-zoom");
  }
+ // Numpad input only reaches the page while this window is focused: show it as a lamp in the top-right corner.
+ function updateFocusLamp(){
+  const lamp=$("#focus-lamp");if(!lamp)return;
+  const on=document.hasFocus();
+  if(lamp.classList.contains("is-on")===on&&lamp.dataset.ready)return;
+  lamp.dataset.ready="1";
+  lamp.classList.toggle("is-on",on);lamp.classList.toggle("is-off",!on);
+  lamp.querySelector("span").textContent=on?"KEY ON":"KEY OFF";
+  lamp.title=on?"テンキー入力を受け付けています":"TV画面をクリックするとテンキーが効きます";
+ }
+ ["focus","blur"].forEach(t=>window.addEventListener(t,updateFocusLamp));
+ document.addEventListener("visibilitychange",updateFocusLamp);
+ setInterval(updateFocusLamp,500);   // focus can move to another app without a blur we can catch in every browser
+ updateFocusLamp();
  function updateClock(){
   const el=$("#tv-clock");if(!el)return;
   const now=new Date();
