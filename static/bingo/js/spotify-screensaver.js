@@ -22,7 +22,11 @@
   const POLL_MS = 5000;          // 手動スキップなどはこの間隔で拾う
   const TRACK_END_GRACE_MS = 700; // 曲の終わり予定時刻から少し待って Spotify 側の切り替えを待つ
 
+  // ESP32 TCP Host はタイトルのこの印で、Spotifyの認証が済んだかを知る（済んでいればPCでSpotifyを裏で開く）
+  const SPOTIFY_TITLE_MARK = " | Spotify接続中";
+  const baseTitle = document.title.replace(SPOTIFY_TITLE_MARK, "");
   function setAuthStatus(connected) {
+    if (document.title.startsWith(baseTitle)) document.title = connected ? baseTitle + SPOTIFY_TITLE_MARK : baseTitle;
     if (!authStatus) return;
     authStatus.textContent = connected ? "SPOTIFY 接続中" : "SPOTIFY 未認証";
     authStatus.classList.toggle("is-connected", connected);
