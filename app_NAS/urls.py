@@ -5,6 +5,7 @@ app_name = "nas"
 urlpatterns = [
     path("", views.file_manager, name="manager"),
     path("upload/", views.upload_files, name="upload"),
+    path("upload/chunk/", views.upload_chunk, name="upload_chunk"),
     path("folders/", views.subfolders, name="subfolders"),
     path("folders/create/", views.create_folder, name="create_folder"),
     path("rename/", views.rename, name="rename"),

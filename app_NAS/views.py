@@ -1,11 +1,13 @@
 import hashlib
 import json
 import secrets
-from urllib.parse import urlencode
+import re
+from pathlib import Path
+from urllib.parse import quote, urlencode
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.http import FileResponse, Http404, HttpResponseBadRequest, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
@@ -14,6 +16,10 @@ from django.middleware.csrf import get_token
 from . import storage, xlsx
 
 MAX_UPLOAD_BYTES = int(getattr(settings, "FILEUPLOADER_MAX_UPLOAD_BYTES", 100 * 1024 * 1024))
+# 分けて送る場合の 1 ファイルの上限。実際には NAS の空き容量までになる
+MAX_FILE_BYTES = int(getattr(settings, "FILEUPLOADER_MAX_FILE_BYTES", 200 * 1024 ** 3))
+# 分けて送るときの 1 回分。nginx の client_max_body_size より十分小さくする
+CHUNK_BYTES = 16 * 1024 * 1024
 
 def _stored_file(request):
     try:
@@ -38,8 +44,8 @@ def file_manager(request):
     return render(request, "nas/manager.html", {
         "folders": folders, "files": files, "current_folder": folder,
         "breadcrumbs": _breadcrumbs(folder),
-        "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
-        "upload_config": {"folder": folder, "maxBytes": MAX_UPLOAD_BYTES},
+        "free_gb": f"{storage.free_space() / 1024 ** 3:.1f}",
+        "upload_config": {"folder": folder, "maxBytes": MAX_FILE_BYTES, "chunkBytes": CHUNK_BYTES, "chunkUrl": reverse("nas:upload_chunk")},
     })
 
 @login_required
@@ -64,6 +70,30 @@ def upload_files(request):
         except OSError:
             failed.append({"path": raw_path, "error": "サーバーに保存できませんでした。"})
     return JsonResponse({"ok": not failed, "uploaded": created, "failed": failed})
+
+def _integer(value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d{1,15}", value):
+        raise ValueError("アップロードの情報が正しくありません。")
+    return int(value)
+
+@login_required
+@require_POST
+def upload_chunk(request):
+    """Receive one piece of a large file. The pieces arrive in order, one at a time."""
+    piece = request.FILES.get("chunk")
+    try:
+        offset, total = _integer(request.POST.get("offset")), _integer(request.POST.get("total"))
+        if piece is None or piece.size > CHUNK_BYTES * 2 or not 0 < total <= MAX_FILE_BYTES:
+            raise ValueError(f"1ファイルの上限は{MAX_FILE_BYTES // 1024 ** 3}GBです。" if total > MAX_FILE_BYTES else "アップロードの情報が正しくありません。")
+        relative_path = storage.clean_upload_path(request.POST.get("path", ""))
+        received = storage.append_part(request.user, request.POST.get("id"), relative_path, offset, total, piece.chunks())
+    except storage.OffsetError as exc:
+        return JsonResponse({"ok": False, "received": exc.received}, status=409)
+    except ValueError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+    except OSError:
+        return JsonResponse({"ok": False, "error": "サーバーに保存できませんでした。"}, status=500)
+    return JsonResponse({"ok": True, "received": received, "done": received == total})
 
 @login_required
 @require_GET
@@ -97,34 +127,40 @@ def create_folder(request):
 def rename(request):
     return _change(lambda: storage.rename(request.user, request.POST.get("path", ""), request.POST.get("name", "")))
 
-@login_required
-@require_GET
-def file_content(request):
-    item = _stored_file(request)
-    try:
-        handle = item.path.open("rb")
-    except OSError:
-        raise Http404("ファイルが見つかりません。")
-    ext = item.extension
-    content_type = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp", ".txt": "text/plain; charset=utf-8", ".csv": "text/csv; charset=utf-8"}.get(ext, "application/octet-stream")
-    response = FileResponse(handle, content_type=content_type)
-    response["Content-Disposition"] = f'inline; filename="{secrets.token_hex(4)}{ext}"'
+def _send(item, content_type, disposition):
+    """
+    Send a stored file. In production nginx sends it (X-Accel-Redirect), so large files
+    are not cut off by gunicorn's time limit and can be resumed or seeked.
+    """
+    prefix = getattr(settings, "FILEUPLOADER_ACCEL_PREFIX", "")
+    if prefix:
+        response = HttpResponse(content_type=content_type)
+        location = item.path.resolve().relative_to(Path(settings.FILEUPLOADER_ROOT).resolve()).as_posix()
+        response["X-Accel-Redirect"] = prefix.rstrip("/") + "/" + quote(location)
+    else:
+        try:
+            response = FileResponse(item.path.open("rb"), content_type=content_type)
+        except OSError:
+            raise Http404("ファイルが見つかりません。")
+    response["Content-Disposition"] = disposition
     response["X-Content-Type-Options"] = "nosniff"
     response["Cache-Control"] = "private, no-store"
     return response
 
 @login_required
 @require_GET
+def file_content(request):
+    item = _stored_file(request)
+    ext = item.extension
+    content_type = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp", ".txt": "text/plain; charset=utf-8", ".csv": "text/csv; charset=utf-8"}.get(ext, "application/octet-stream")
+    return _send(item, content_type, f'inline; filename="{secrets.token_hex(4)}{ext}"')
+
+@login_required
+@require_GET
 def download_file(request):
     item = _stored_file(request)
-    try:
-        handle = item.path.open("rb")
-    except OSError:
-        raise Http404("ファイルが見つかりません。")
-    response = FileResponse(handle, as_attachment=True, filename=item.name)
-    response["Cache-Control"] = "private, no-store"
-    response["X-Content-Type-Options"] = "nosniff"
-    return response
+    ascii_name = re.sub(r"[^A-Za-z0-9._-]", "_", item.name) or "download"
+    return _send(item, "application/octet-stream", f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(item.name)}")
 
 @login_required
 @require_POST

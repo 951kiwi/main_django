@@ -198,6 +198,51 @@ class FileManagerTests(TestCase):
         response = self.client.get("/fileuploader/", {"folder": "a b"})
         self.assertRedirects(response, "/nas/?folder=a+b", fetch_redirect_response=False)
 
+    def send_part(self, upload_id, offset, total, data, path="大きい/動画.mp4"):
+        return self.client.post(reverse("nas:upload_chunk"), {
+            "id": upload_id, "path": path, "offset": str(offset), "total": str(total), "chunk": SimpleUploadedFile("chunk", data)})
+
+    def test_large_files_are_sent_in_pieces_and_can_resume(self):
+        upload_id, body = "a" * 32, os.urandom(3000)
+        self.put("大きい/動画.mp4", b"old")
+        self.assertEqual(self.send_part(upload_id, 0, 3000, body[:1000]).json(), {"ok": True, "received": 1000, "done": False})
+        # 途中の部品はユーザーのフォルダーには見えない
+        self.assertEqual((self.root / "大きい" / "動画.mp4").read_bytes(), b"old")
+        self.assertFalse(any(path.suffix == ".part" for path in self.root.rglob("*")))
+        # 通信が切れて同じ部品を送り直した場合は、受け取り済みの位置を返す
+        retry = self.send_part(upload_id, 0 + 2000, 3000, body[2000:])
+        self.assertEqual((retry.status_code, retry.json()["received"]), (409, 1000))
+        self.assertEqual(self.send_part(upload_id, 1000, 3000, body[1000:2000]).json()["received"], 2000)
+        self.assertEqual(self.send_part(upload_id, 2000, 3000, body[2000:]).json(), {"ok": True, "received": 3000, "done": True})
+        self.assertEqual((self.root / "大きい" / "動画.mp4").read_bytes(), body)
+        self.assertFalse(any((self.base / "nas" / "~uploads").rglob("*.part")))
+
+    def test_large_upload_checks(self):
+        cases = [
+            ("bad", 0, 10, b"x", "a.bin"), ("b" * 32, 0, 0, b"", "a.bin"), ("b" * 32, 0, 10, b"x", "../a.bin"),
+            ("b" * 32, 0, 1, b"xx", "a.bin"), ("c" * 32, 5, 10, b"x", "a.bin"),
+        ]
+        for upload_id, offset, total, data, path in cases:
+            with self.subTest(path=path, total=total):
+                self.assertIn(self.send_part(upload_id, offset, total, data, path).status_code, (400, 409))
+        with patch("app_NAS.storage.free_space", return_value=10):
+            response = self.send_part("d" * 32, 0, 1000, b"x")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("空き容量", response.json()["error"])
+        self.assertFalse(self.root.joinpath("a.bin").exists())
+
+    def test_files_are_handed_to_nginx_in_production(self):
+        self.put("写真/夏 休み.png", b"png")
+        with self.settings(FILEUPLOADER_ACCEL_PREFIX="/_nas_files/"):
+            response = self.get("download", "写真/夏 休み.png")
+            self.assertEqual(response["X-Accel-Redirect"], "/_nas_files/owner/%E5%86%99%E7%9C%9F/%E5%A4%8F%20%E4%BC%91%E3%81%BF.png")
+            self.assertEqual(response["Content-Disposition"], "attachment; filename=\"____.png\"; filename*=UTF-8''%E5%A4%8F%20%E4%BC%91%E3%81%BF.png")
+            self.assertEqual(response.content, b"")
+            self.assertEqual(self.get("file_content", "写真/夏 休み.png")["Content-Type"], "image/png")
+        response = self.get("download", "写真/夏 休み.png")
+        self.assertEqual(b"".join(response.streaming_content), b"png")
+        response.close()
+
     def save_excel(self, changes, version, **extra):
         return self.client.post(
             reverse("nas:excel_save") + "?path=%E8%A1%A8/a%20b.xlsx",

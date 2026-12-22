@@ -35,7 +35,16 @@ python manage.py import_document_files
 ```
 
 ## Upload size
-Default limit is 100 MiB per file. Override in settings.py with `FILEUPLOADER_MAX_UPLOAD_BYTES`.
+Files over 32 MiB are sent one at a time in 16 MiB pieces (`nas:upload_chunk`), so nginx's `client_max_body_size` and gunicorn's timeout do not limit them. A lost connection resumes from the last piece the server received. Pieces are kept in `FILEUPLOADER_ROOT/~uploads/` (outside every user's folder and the Samba share) and moved into place when complete; abandoned ones are removed after two days. The limit per file is the free space on the NAS (`FILEUPLOADER_MAX_FILE_BYTES`, 200 GiB by default). Smaller files are still sent in batches, up to `FILEUPLOADER_MAX_UPLOAD_BYTES` (100 MiB) per file.
+
+Downloads and previews are handed to nginx when `FILEUPLOADER_ACCEL_PREFIX` is set (production: `/_nas_files/`), so large files are not cut off by gunicorn's timeout and can be resumed. nginx needs an internal location for it, and the `www-data` user must be able to read `FILEUPLOADER_ROOT`:
+
+```nginx
+location ^~ /_nas_files/ {
+    internal;
+    alias /srv/nas/;
+}
+```
 
 ## Excel editor
 SheetJS (CDN) reads the values, `static/nas/js/formula.js` calculates formulas, and `static/nas/js/excel_editor.js` is the screen. `xlsx.py` sends colours, borders and sizes to the screen, and saves by replacing only the changed cells inside the stored file.
