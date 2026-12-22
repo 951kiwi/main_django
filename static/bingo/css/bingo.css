@@ -670,3 +670,17 @@ body.admin-body.is-docked{padding-left:var(--dock-width)}
 body.admin-body.is-docked .admin-shell{max-width:none;padding:20px 24px 60px}
 .admin-dock{position:fixed;inset:0 auto 0 0;width:var(--dock-width);display:grid;place-items:center;background:#0a101b;border-right:1px solid var(--line);color:#34465f;font-weight:800;letter-spacing:.1em}
 body.admin-body.is-docked .admin-toast{left:calc(var(--dock-width) + (100vw - var(--dock-width))/2)}
+/* 管理画面で番号を有効にしたとき（クイズのごほうびなど）の大きな演出 */
+.bonus-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,#1b2f55cc,#050b18f0 70%);animation:bonus-fade .4s ease-out both}
+.bonus-overlay.hidden{display:none!important}
+.bonus-overlay.leaving{animation:bonus-fade .5s ease-in reverse both}
+.bonus-card{display:flex;flex-direction:column;align-items:center;gap:1.5vh;padding:4vh 8vw;border:4px solid #ffe08a;border-radius:40px;background:radial-gradient(circle at 50% 25%,#3a5684,#101a31 75%);box-shadow:0 0 90px #ffcf5baa,inset 0 0 50px #8bc8ff33;text-align:center;animation:bonus-pop .8s cubic-bezier(.16,.9,.25,1.25) both}
+.bonus-card small{font-size:clamp(22px,2.6vw,48px);font-weight:900;letter-spacing:.16em;color:#ffe08a}
+.bonus-card strong{font-size:clamp(160px,30vh,420px);line-height:.95;font-weight:1000;color:#fff4bd;text-shadow:0 0 24px #ffcb54,0 0 80px #ff9b3d;animation:bonus-glow 1.2s ease-in-out .8s infinite alternate}
+.bonus-card span{font-size:clamp(18px,2vw,36px);font-weight:800;color:#e4efff}
+.number-cell.bonus-new{animation:bonus-cell 1s ease-in-out 3}
+@keyframes bonus-fade{from{opacity:0}to{opacity:1}}
+@keyframes bonus-pop{0%{transform:scale(.2) rotate(-8deg);opacity:0}70%{transform:scale(1.08) rotate(1deg);opacity:1}100%{transform:none}}
+@keyframes bonus-glow{to{text-shadow:0 0 40px #ffe08a,0 0 120px #ff9b3d;transform:scale(1.05)}}
+@keyframes bonus-cell{50%{transform:scale(1.35);box-shadow:0 0 30px #ffd166}}
+@media (prefers-reduced-motion:reduce){.bonus-overlay,.bonus-card,.bonus-card strong,.number-cell.bonus-new{animation-duration:.01s;animation-iteration-count:1}}

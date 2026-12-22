@@ -311,7 +311,9 @@ function render(data) {
     else notice(isText && answered ? "❌" : "😢", answered ? "ざんねん…" : "時間切れ", correct, null, image, q.explanation);
   } else if (data.phase === "final") {
     const medal = { 1: "🥇", 2: "🥈", 3: "🥉" }[mine && mine.rank] || "🏆";
-    if (mine) notice(medal, `あなたは ${mine.rank}位！`, "TVで最終結果を見てね", `${mine.score}点`);
+    const prize = !mine ? "" : mine.rank === 1 ? "🎯 好きな数字を1マス消せる"
+      : mine.rank === 2 ? "🃏 特殊モードカード +2枚" : mine.rank <= 4 ? "🃏 特殊モードカード +1枚" : "🎄 ビンゴゲームスタート！";
+    if (mine) notice(medal, `あなたは ${mine.rank}位！`, `ごほうび: ${prize}`, `${mine.score}点`);
     else notice("🏆", "最終発表", "TVで最終結果を見てね");
   } else {
     const done = c.asked >= c.total;
