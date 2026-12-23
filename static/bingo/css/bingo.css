@@ -295,6 +295,9 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
 .next-card-image-button:active img{transform:scale(.94)}
 .bass-sync{border:1px solid #52708b;border-radius:9px;padding:2px 5px;background:#172b3e;color:#b8d5eb;font-size:7px;font-weight:900;line-height:1;cursor:pointer;white-space:nowrap}
 .bass-sync.is-on{background:#174d32;border-color:#1ed760;color:#1ed760;box-shadow:0 0 8px #1ed76066}
+.spotify-mini-widget .music-status-row{gap:3px}
+.spotify-mini-widget .bass-sync{padding:2px 4px}
+.spotify-mini-widget .spotify-auth-status{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .bass-controls{display:inline-flex;align-items:center;gap:2px;flex:none}
 .bass-settings-button{width:12px;height:12px;display:inline-grid;place-items:center;border:1px solid #52708b;border-radius:50%;padding:0;background:#172b3e;color:#b8d5eb;font-size:8px;line-height:1;cursor:pointer}
 .bass-settings-button:hover{border-color:#1ed760;color:#1ed760}
@@ -315,6 +318,11 @@ html,body.tv-body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidde
 .bass-settings-check{display:flex!important;align-items:center;gap:6px;flex-wrap:wrap;cursor:pointer}
 .bass-settings-check input{accent-color:#1ed760;margin:0}
 .bass-settings-check small{flex-basis:100%;color:#8fb0c8;font-size:10px}
+.bass-settings fieldset{margin:0;padding:0;border:0;min-width:0}
+.bass-settings fieldset:disabled{opacity:.35}
+.bass-settings-beat{font-weight:900}
+.bass-settings-beat small{font-weight:400}
+.bass-settings-now{margin:-2px 0 6px;color:#1ed760;font-size:11px;font-variant-numeric:tabular-nums}
 .bass-settings-actions{display:flex;justify-content:flex-end;gap:6px}
 .bass-settings-actions button{border:1px solid #52708b;border-radius:6px;padding:3px 8px;background:#172b3e;color:#d9ecfa;font-size:11px;cursor:pointer}
 @media(max-width:700px){

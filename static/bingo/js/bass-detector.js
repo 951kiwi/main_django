@@ -4,7 +4,11 @@
  *   const bass = new BassDetector({ onBass: (level, intensity, info) => { ... } });
  *     level:     0..1 amplitude of the low band (下限〜上限 Hz), after 感度 / 自動調整
  *     intensity: 0..1 the same, with the 遊び (dead zone) removed: 0 up to the threshold, 1 at the far right
- *     info:      { amp, centroidHz } raw band amplitude and the "center" frequency of 20-500 Hz (null when silent)
+ *     info:      { amp, centroidHz, hit } raw band amplitude, the "center" frequency of 20-500 Hz (null when silent),
+ *                and whether a beat was detected in this frame (自動モード only)
+ *   自動モード (settings.beat): the band, gain and threshold are chosen from the music (beat-tracker.js) and
+ *   level / intensity become a pulse that jumps on every beat; the manual sliders are ignored.
+ *   bass.setBeatMode(true | false);
  *   await bass.start();           // uses bass.selectedSource ("system" by default)
  *   await bass.start("system");   // PC audio via screen share ("システム音声を共有" must be checked)
  *   await bass.start("mic");      // microphone
@@ -12,8 +16,10 @@
  *   bass.openSettings(anchorElement);   // source / low-frequency range / gain panel with spectrum + waveform
  */
 
+import { BeatTracker, BEAT_BANDS } from "./beat-tracker.js?v=20261224-1";
+
 const STORAGE_KEY = "bingo.bassDetector.settings";
-const DEFAULTS = { minHz: 20, maxHz: 150, gain: 1, floor: 0.05, auto: true };
+const DEFAULTS = { minHz: 20, maxHz: 150, gain: 1, floor: 0.05, auto: true, beat: true };
 const LIMITS = { minHz: [10, 400], maxHz: [40, 500], gain: [0.2, 8], floor: [0, 0.8] };
 
 // 自動調整: the loudest recent band amplitude becomes the far right of the meter.
@@ -34,12 +40,14 @@ export class BassDetector {
     onBass = () => {},
     onStop = () => {},
     onSourceChange = () => {},
+    onBeatModeChange = () => {},
     defaultSource = "system",
     storageKey = STORAGE_KEY,
   } = {}) {
     this.onBass = onBass;
     this.onStop = onStop;
     this.onSourceChange = onSourceChange;
+    this.onBeatModeChange = onBeatModeChange;
     this.selectedSource = SOURCES.includes(defaultSource) ? defaultSource : "system";
     this.storageKey = storageKey;
     this.settings = this.#loadSettings();
@@ -53,6 +61,8 @@ export class BassDetector {
     this._band = null;
     this._bandWave = null;
     this._filters = [];
+    this._beat = new BeatTracker();
+    this._beatBands = [];
     this._peak = 0;
     this._scale = 1;
     this._lastTick = 0;
@@ -66,6 +76,21 @@ export class BassDetector {
 
   get running() {
     return this._stream !== null;
+  }
+
+  get beatMode() {
+    return this.settings.beat;
+  }
+
+  setBeatMode(on) {
+    this.#saveSettings({ ...this.settings, beat: Boolean(on) });
+    this._renderPanel?.();
+  }
+
+  // The band being listened to: chosen by the beat tracker in 自動モード, otherwise the sliders.
+  get range() {
+    const { beat, minHz, maxHz } = this.settings;
+    return beat ? BEAT_BANDS[this._beat.band] : [minHz, maxHz];
   }
 
   async start(source = this.selectedSource) {
@@ -94,15 +119,22 @@ export class BassDetector {
     input.connect(analyser);
 
     // Band-pass (2x high-pass at 下限, 2x low-pass at 上限, 24 dB/oct) whose amplitude drives the level.
-    const filters = ["highpass", "highpass", "lowpass", "lowpass"].map((type) => {
-      const f = ctx.createBiquadFilter();
-      f.type = type;
-      f.Q.value = Math.SQRT1_2;
-      return f;
-    });
-    const band = ctx.createAnalyser();
-    band.fftSize = 2048;
-    filters.reduce((prev, f) => prev.connect(f), input).connect(band);
+    const bandPass = (minHz, maxHz) => {
+      const filters = ["highpass", "highpass", "lowpass", "lowpass"].map((type) => {
+        const f = ctx.createBiquadFilter();
+        f.type = type;
+        f.Q.value = Math.SQRT1_2;
+        f.frequency.value = type === "highpass" ? minHz : maxHz;
+        return f;
+      });
+      const output = ctx.createAnalyser();
+      output.fftSize = 2048;
+      filters.reduce((prev, f) => prev.connect(f), input).connect(output);
+      return { filters, output };
+    };
+    this._beat.reset();
+    this._beatBands = BEAT_BANDS.map(([lo, hi]) => bandPass(lo, hi).output);
+    const { filters, output: band } = bandPass(...this.range);
 
     this._ctx = ctx;
     this._analyser = analyser;
@@ -118,6 +150,7 @@ export class BassDetector {
     this.source = source;
     // The user can end sharing from Chrome's "共有を停止" bar; treat that as a stop.
     stream.getTracks().forEach((track) => track.addEventListener("ended", () => this.stop()));
+    this.#showRange();
     this.#tick();
   }
 
@@ -133,6 +166,8 @@ export class BassDetector {
     this._band = null;
     this._bandWave = null;
     this._filters = [];
+    this._beatBands = [];
+    this._beat.reset();
     this._peak = 0;
     if (this._ctx) this._ctx.close().catch(() => {});
     this._ctx = null;
@@ -140,6 +175,7 @@ export class BassDetector {
     this.level = 0;
     this.intensity = 0;
     this.#updateMeter();
+    this.#showRange();
     this.#drawScope();
     if (wasRunning && !silent) this.onStop();
   }
@@ -161,8 +197,12 @@ export class BassDetector {
           <option value="mic">マイク</option>
         </select></label>
       <div class="bass-settings-hint" data-hint></div>
+      <label class="bass-settings-check bass-settings-beat"><input type="checkbox" data-key="beat"> 自動モード
+        <small>曲の「ドンドン」を自動で探して合わせる。オフにすると下の設定で手動調整</small></label>
+      <div class="bass-settings-now" data-now></div>
       <canvas class="bass-settings-scope" aria-label="周波数スペクトルと低音の波形"></canvas>
-      <div class="bass-settings-caption">上: 20〜500Hz のスペクトル／下: 低音だけの波形（メーターと同じ倍率）</div>
+      <div class="bass-settings-caption">上: 20〜500Hz のスペクトル／下: 低音だけの波形</div>
+      <fieldset data-manual>
       <label>下限 <output data-out="minHz"></output>
         <input type="range" data-key="minHz" min="${LIMITS.minHz[0]}" max="${LIMITS.minHz[1]}" step="5"></label>
       <label>上限 <output data-out="maxHz"></output>
@@ -173,8 +213,9 @@ export class BassDetector {
         <small>最近いちばん大きかった低音を右端にする</small></label>
       <label>遊び <output data-out="floor"></output>
         <input type="range" data-key="floor" min="${LIMITS.floor[0]}" max="${LIMITS.floor[1]}" step="0.01"></label>
+      </fieldset>
       <div class="bass-settings-meter" aria-hidden="true"><span></span><i></i></div>
-      <div class="bass-settings-caption">暗い部分は反応しない「遊び」。緑が右端に届くと最大</div>
+      <div class="bass-settings-caption" data-floor-caption>暗い部分は反応しない「遊び」。緑が右端に届くと最大</div>
       <div class="bass-settings-actions"><button type="button" data-action="reset">初期値</button><button type="button" data-action="close">閉じる</button></div>`;
 
     const render = () => {
@@ -186,7 +227,12 @@ export class BassDetector {
       panel.querySelector('[data-out="maxHz"]').textContent = `${this.settings.maxHz} Hz`;
       panel.querySelector('[data-out="gain"]').textContent = `×${Number(this.settings.gain).toFixed(1)}`;
       panel.querySelector('[data-out="floor"]').textContent = `${Math.round(this.settings.floor * 100)}%`;
-      panel.querySelector(".bass-settings-meter i").style.width = `${this.settings.floor * 100}%`;
+      panel.querySelector(".bass-settings-meter i").style.width = this.settings.beat ? "0" : `${this.settings.floor * 100}%`;
+      panel.querySelector(".bass-settings-meter i").hidden = this.settings.beat;
+      panel.querySelector("[data-manual]").disabled = this.settings.beat;
+      panel.querySelector("[data-floor-caption]").textContent = this.settings.beat
+        ? "ドンのたびに緑が伸びる" : "暗い部分は反応しない「遊び」。緑が右端に届くと最大";
+      this.#showRange();
       this.#syncSourceSelect();
       this.#drawScope();
     };
@@ -215,6 +261,7 @@ export class BassDetector {
 
     document.body.appendChild(panel);
     this._panel = panel;
+    this._renderPanel = render;
     this._meter = panel.querySelector(".bass-settings-meter span");
     this._scope = panel.querySelector(".bass-settings-scope");
     render();
@@ -244,6 +291,7 @@ export class BassDetector {
     this._closePanel = null;
     this._panel?.remove();
     this._panel = null;
+    this._renderPanel = null;
     this._meter = null;
     this._scope = null;
   }
@@ -256,12 +304,17 @@ export class BassDetector {
 
     // Level = peak-equivalent amplitude (RMS x √2) of the band-passed signal: a full-scale sine reads 1.
     // This is linear, so a kick that is twice as loud really moves the meter twice as far.
-    this._band.getFloatTimeDomainData(this._bandWave);
-    let sq = 0;
-    for (const v of this._bandWave) sq += v * v;
-    const amp = Math.min(1, Math.sqrt(sq / this._bandWave.length) * Math.SQRT2);
+    const { floor, beat } = this.settings;
+    const gain = beat ? 1 : this.settings.gain;
+    const auto = beat || this.settings.auto;
+    const bandBefore = this._beat.band;
+    const tracked = beat ? this._beat.update(this._beatBands.map((b) => this.#amplitude(b)), dt) : null;
+    if (tracked && tracked.band !== bandBefore) {
+      this.#applyFilters();
+      this.#showRange();
+    }
+    const amp = this.#amplitude(this._band);   // last: leaves the band's waveform for the scope
 
-    const { gain, floor, auto } = this.settings;
     if (auto) {
       this._peak = Math.max(amp, this._peak * 0.5 ** (dt / PEAK_HALF_LIFE_MS));
       this._scale = gain / Math.max(this._peak, AUTO_MIN_PEAK);
@@ -270,18 +323,27 @@ export class BassDetector {
     }
     this.level = Math.min(1, amp * this._scale);
     this.intensity = this.level <= floor ? 0 : (this.level - floor) / (1 - floor);
+    if (tracked) this.level = this.intensity = tracked.pulse;
 
     this._analyser.getByteFrequencyData(this._bins);
     const centroidHz = this.#centroid();
     this.#updateMeter();
     this.#drawScope();
     try {
-      this.onBass(this.level, this.intensity, { amp, centroidHz });
+      this.onBass(this.level, this.intensity, { amp, centroidHz, hit: tracked?.hit ?? false });
     } catch (error) {
       console.error("BassDetector onBass error:", error);
     }
     this._raf = requestAnimationFrame(this.#tick);
   };
+
+  #amplitude(analyser) {
+    const wave = this._bandWave;
+    analyser.getFloatTimeDomainData(wave);
+    let sq = 0;
+    for (const v of wave) sq += v * v;
+    return Math.min(1, Math.sqrt(sq / wave.length) * Math.SQRT2);
+  }
 
   // Power-weighted center of 20-500 Hz on a log-frequency scale: low when kicks / sub-bass dominate,
   // higher when bass lines and low mids do. null when there is (almost) no sound.
@@ -304,8 +366,15 @@ export class BassDetector {
     const [hp1, hp2, lp1, lp2] = this._filters;
     if (!hp1 || !this._ctx) return;
     const t = this._ctx.currentTime;
-    for (const f of [hp1, hp2]) f.frequency.setTargetAtTime(this.settings.minHz, t, 0.02);
-    for (const f of [lp1, lp2]) f.frequency.setTargetAtTime(this.settings.maxHz, t, 0.02);
+    for (const f of [hp1, hp2]) f.frequency.setTargetAtTime(this.range[0], t, 0.02);
+    for (const f of [lp1, lp2]) f.frequency.setTargetAtTime(this.range[1], t, 0.02);
+  }
+
+  #showRange() {
+    const now = this._panel?.querySelector("[data-now]");
+    if (!now) return;
+    now.hidden = !this.settings.beat;
+    now.textContent = this.running ? `いま合わせている低音: ${this.range[0]}〜${this.range[1]} Hz` : "BASS ON で検出を始めます";
   }
 
   #updateMeter() {
@@ -344,7 +413,7 @@ export class BassDetector {
     const span = Math.log(fMax / SCOPE_MIN_HZ);
     const xOf = (f) => (Math.log(Math.max(f, SCOPE_MIN_HZ) / SCOPE_MIN_HZ) / span) * w;
     const fOf = (x) => SCOPE_MIN_HZ * Math.exp((x / w) * span);
-    const { minHz, maxHz } = this.settings;
+    const [minHz, maxHz] = this.range;
 
     g.fillStyle = "rgba(30,215,96,.15)";
     g.fillRect(xOf(minHz), 0, xOf(maxHz) - xOf(minHz), specH);
@@ -443,7 +512,12 @@ export class BassDetector {
   }
 
   #saveSettings(next) {
+    const wasBeat = this.settings.beat;
     this.settings = this.#normalize(next);
+    if (this.settings.beat !== wasBeat) {
+      this._beat.reset();
+      this.onBeatModeChange(this.settings.beat);
+    }
     this.#applyFilters();
     try {
       localStorage.setItem(this.storageKey, JSON.stringify(this.settings));
