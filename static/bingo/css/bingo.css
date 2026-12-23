@@ -110,7 +110,7 @@ body.is-opening:before{content:"";position:fixed;inset:0;z-index:55;background:r
 .playing-card.opening-zoom .card-back small{font-size:clamp(16px,2.5vw,28px)}
 @keyframes opening-rumble{0%{margin-left:-2px}25%{margin-left:2px}50%{margin-left:-1px}75%{margin-left:1px}100%{margin-left:0}}
 @keyframes opening-vignette{0%{opacity:0}35%{opacity:.92}100%{opacity:.86}}
-@media(prefers-reduced-motion:reduce){.playing-card.opening{animation:none}.startup-terminal *{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.startup-terminal *{animation:none!important}}
 
 
 /* CHRISTMAX title, live clock, and plain command-prompt startup screen */
@@ -189,7 +189,7 @@ body.is-opening:before{z-index:1;background:radial-gradient(ellipse at center,#2
 .number-board{height:15vh;flex:0 0 15vh}
 .number-cell{font-size:clamp(10px,1.05vw,15px)}
 @media(max-height:850px){.history-section{max-height:18vh}.number-board{height:13vh;flex-basis:13vh}}
-@media(prefers-reduced-motion:reduce){.tv-shell{transition:none}.tv-shell.scene-zoom{transform:none}}
+/* The reveal zoom is part of the show, so it also runs on PCs with Windows "Animation effects" off (prefers-reduced-motion). */
 
 
 /* 1920x1080 full-screen composition: history is anchored to the bottom edge. */

@@ -307,9 +307,9 @@
   if(!card||card.revealed){toast("このカードは開けられません");return}
   busy=true;const modeAtReveal=state.mode,target=cardElement(slot);
   target.classList.add("opening");document.body.classList.add("is-opening");
-  document.querySelector(".tv-shell")?.classList.add("scene-zoom");
-  try{await sleep(1650);clearOpening(target);await api("/bingo/api/tv/reveal/"+slot+"/",{method:"POST",body:"{}"});await refresh();fireworks(modeAtReveal);toast("カード "+slot+" を開きました")}
-  catch(e){clearOpening(target);toast(e.message);await refresh()}finally{busy=false}
+  document.querySelector(".tv-shell")?.classList.add("scene-zoom");window.BingoSound?.zoom();
+  try{await sleep(1650);clearOpening(target);await api("/bingo/api/tv/reveal/"+slot+"/",{method:"POST",body:"{}"});await refresh();window.BingoSound?.open();fireworks(modeAtReveal);toast("カード "+slot+" を開きました")}
+  catch(e){window.BingoSound?.stopZoom();clearOpening(target);toast(e.message);await refresh()}finally{busy=false}
  }
  async function nextCards(){
   if(busy||!state)return;
