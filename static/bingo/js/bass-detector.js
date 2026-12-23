@@ -16,7 +16,7 @@
  *   bass.openSettings(anchorElement);   // source / low-frequency range / gain panel with spectrum + waveform
  */
 
-import { BeatTracker, BEAT_BANDS } from "./beat-tracker.js?v=20261224-1";
+import { BeatTracker, BEAT_BANDS } from "./beat-tracker.js?v=20261224-2";
 
 const STORAGE_KEY = "bingo.bassDetector.settings";
 const DEFAULTS = { minHz: 20, maxHz: 150, gain: 1, floor: 0.05, auto: true, beat: true };
@@ -69,6 +69,7 @@ export class BassDetector {
     this._stream = null;
     this._raf = 0;
     this._panel = null;
+    this._live = null;
     this._meter = null;
     this._scope = null;
     this._closePanel = null;
@@ -200,6 +201,15 @@ export class BassDetector {
       <label class="bass-settings-check bass-settings-beat"><input type="checkbox" data-key="beat"> 自動モード
         <small>曲の「ドンドン」を自動で探して合わせる。オフにすると下の設定で手動調整</small></label>
       <div class="bass-settings-now" data-now></div>
+      <div class="bass-live" data-live>
+        <div class="bass-live-head"><b>どこを読んでいるか</b><small>メリハリの強さ・常に計算中</small></div>
+        ${BEAT_BANDS.map(([lo, hi]) => `<div class="bass-live-band"><span>${lo}〜${hi} Hz</span><div><i></i></div><em></em></div>`).join("")}
+        <div class="bass-live-head"><b>ドンの基準</b><small data-live-state></small></div>
+        <div class="bass-live-rise"><i></i><u></u></div>
+        <div class="bass-settings-caption">緑（音の急な増え方）が黄色の線を超えると「ドン」。右端は最近いちばん強かったドン</div>
+        <dl><dt>いまの増え方</dt><dd data-live-rise></dd><dt>基準（黄色の線）</dt><dd data-live-threshold></dd>
+          <dt>最近いちばん強いドン</dt><dd data-live-peak></dd><dt>直近10秒のドン</dt><dd data-live-hits></dd></dl>
+      </div>
       <canvas class="bass-settings-scope" aria-label="周波数スペクトルと低音の波形"></canvas>
       <div class="bass-settings-caption">上: 20〜500Hz のスペクトル／下: 低音だけの波形</div>
       <fieldset data-manual>
@@ -229,7 +239,7 @@ export class BassDetector {
       panel.querySelector('[data-out="floor"]').textContent = `${Math.round(this.settings.floor * 100)}%`;
       panel.querySelector(".bass-settings-meter i").style.width = this.settings.beat ? "0" : `${this.settings.floor * 100}%`;
       panel.querySelector(".bass-settings-meter i").hidden = this.settings.beat;
-      panel.querySelector("[data-manual]").disabled = this.settings.beat;
+      panel.querySelector("[data-manual]").hidden = this.settings.beat;
       panel.querySelector("[data-floor-caption]").textContent = this.settings.beat
         ? "ドンのたびに緑が伸びる" : "暗い部分は反応しない「遊び」。緑が右端に届くと最大";
       this.#showRange();
@@ -262,6 +272,14 @@ export class BassDetector {
     document.body.appendChild(panel);
     this._panel = panel;
     this._renderPanel = render;
+    this._live = {
+      root: panel.querySelector("[data-live]"),
+      bands: [...panel.querySelectorAll(".bass-live-band")],
+      rise: panel.querySelector(".bass-live-rise i"),
+      line: panel.querySelector(".bass-live-rise u"),
+      text: Object.fromEntries(["state", "rise", "threshold", "peak", "hits"].map((k) => [k, panel.querySelector(`[data-live-${k}]`)])),
+      textAt: 0,
+    };
     this._meter = panel.querySelector(".bass-settings-meter span");
     this._scope = panel.querySelector(".bass-settings-scope");
     render();
@@ -292,6 +310,7 @@ export class BassDetector {
     this._panel?.remove();
     this._panel = null;
     this._renderPanel = null;
+    this._live = null;
     this._meter = null;
     this._scope = null;
   }
@@ -328,6 +347,7 @@ export class BassDetector {
     this._analyser.getByteFrequencyData(this._bins);
     const centroidHz = this.#centroid();
     this.#updateMeter();
+    this.#updateLive(now);
     this.#drawScope();
     try {
       this.onBass(this.level, this.intensity, { amp, centroidHz, hit: tracked?.hit ?? false });
@@ -374,7 +394,35 @@ export class BassDetector {
     const now = this._panel?.querySelector("[data-now]");
     if (!now) return;
     now.hidden = !this.settings.beat;
+    this._live.root.hidden = !this.settings.beat || !this.running;
     now.textContent = this.running ? `いま合わせている低音: ${this.range[0]}〜${this.range[1]} Hz` : "BASS ON で検出を始めます";
+  }
+
+  // 自動モードの詳細。棒は毎フレーム、読む数字は 0.2 秒ごとに更新する
+  #updateLive(now) {
+    const live = this._live;
+    if (!live || !this.settings.beat) return;
+    const d = this._beat.details();
+    live.bands.forEach((row, i) => {
+      row.classList.toggle("is-active", i === d.band);
+      row.querySelector("i").style.width = `${d.scores[i] * 100}%`;
+    });
+    const full = Math.max(d.peak, 1e-9);
+    live.rise.style.width = `${Math.min(1, d.rise / full) * 100}%`;
+    live.line.style.left = `${Math.min(1, d.threshold / full) * 100}%`;
+    live.root.classList.toggle("is-hit", d.sinceHit < 120);
+    if (now - live.textAt < 200) return;
+    live.textAt = now;
+    const percent = (v) => `${(v * 100).toFixed(1)}%`;
+    live.bands.forEach((row, i) => {
+      row.querySelector("em").textContent = i === d.band ? "使用中" : `${Math.round(d.scores[i] * 100)}`;
+    });
+    const seconds = (ms) => `${(ms / 1000).toFixed(1)}秒前`;
+    live.text.state.textContent = d.silent && d.sinceHit > 1000 ? "無音" : Number.isFinite(d.sinceHit) ? `最後のドン ${seconds(d.sinceHit)}` : "ドンを待っています";
+    live.text.rise.textContent = percent(d.rise);
+    live.text.threshold.textContent = percent(d.threshold);
+    live.text.peak.textContent = percent(d.peak);
+    live.text.hits.textContent = `${d.hits}回`;
   }
 
   #updateMeter() {
