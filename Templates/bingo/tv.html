@@ -23,6 +23,7 @@
       <div class="music-status-row">
         <span class="bass-controls">
           <button type="button" id="bass-sync" class="bass-sync" aria-pressed="false" title="低音を検出してウィジェットを弾ませる">BASS OFF</button>
+          <button type="button" id="bass-auto" class="bass-sync" aria-pressed="false" title="自動モード：曲のドンドンを自動で検出して合わせる（オフにすると ⚙ の手動設定を使う）">AUTO</button>
           <button type="button" id="bass-settings" class="bass-settings-button" aria-label="低音の設定" title="低音の設定（取り込み元・範囲・波形）">⚙</button>
         </span>
         <span id="spotify-auth-status" class="spotify-auth-status {% if spotify_connected %}is-connected{% else %}is-disconnected{% endif %}">{% if spotify_connected %}SPOTIFY 接続中{% else %}SPOTIFY 未認証{% endif %}</span>
@@ -78,14 +79,15 @@
 <script src="/static/bingo/js/spotify-screensaver.js?v=20261222-1" defer></script>
 <script src="/static/bingo/js/participant-tv.js?v=20261222-1" defer></script>
 <script type="module">
-import { BassDetector } from "{% static 'bingo/js/bass-detector.js' %}?v=20261213-8";
+import { BassDetector } from "{% static 'bingo/js/bass-detector.js' %}?v=20261224-1";
 
 const button = document.getElementById("bass-sync");
+const autoButton = document.getElementById("bass-auto");
 const settingsButton = document.getElementById("bass-settings");
 const card = document.querySelector(".spotify-mini-widget");
 const edge = document.getElementById("bass-edge");   // 画面全体の縁の光
 
-if (button && settingsButton && card) {
+if (button && autoButton && settingsButton && card) {
   const MAX_ZOOM = 0.2;   // メーターの右端（intensity 1）で 1.2 倍
   // 光の色（色相環ぜんぶを使う）
   //  - 20〜500Hz の重心を「最近の最低〜最高」に当てはめて 0〜300°（赤→黄→緑→青→紫）に広げる
@@ -118,9 +120,10 @@ if (button && settingsButton && card) {
   const bass = new BassDetector({
     defaultSource: "system",   // BASS ON は「PCの音」から。マイクは ⚙ の設定パネルで切り替え
     // intensity: 遊び以下は 0、メーターの右端で 1。大きさとグローはこれに比例させる
-    onBass: (level, intensity, { centroidHz }) => {
+    onBass: (level, intensity, { centroidHz, hit }) => {
       smooth = Math.max(intensity, smooth * 0.84);
-      if (beatArmed && intensity >= BEAT_ON) { rotation = (rotation + BEAT_STEP) % 360; beatArmed = false; }
+      if (hit) { rotation = (rotation + BEAT_STEP) % 360; beatArmed = false; }   // 自動モード: ドンのたびに色を回す
+      else if (!bass.beatMode && beatArmed && intensity >= BEAT_ON) { rotation = (rotation + BEAT_STEP) % 360; beatArmed = false; }
       else if (intensity < BEAT_REARM) beatArmed = true;
       if (centroidHz) {
         const c = Math.log(centroidHz);
@@ -147,7 +150,14 @@ if (button && settingsButton && card) {
     onStop: () => { resetPulse(); setButton("BASS OFF", false); },
     // Switching the source in the settings panel restarts capture if it is running.
     onSourceChange: () => { if (bass.running) startBass(); },
+    onBeatModeChange: () => showAuto(),
   });
+  const showAuto = () => {
+    autoButton.classList.toggle("is-on", bass.beatMode);
+    autoButton.setAttribute("aria-pressed", String(bass.beatMode));
+  };
+  showAuto();
+  autoButton.addEventListener("click", () => bass.setBeatMode(!bass.beatMode));
 
   const errorLabel = (error) => {
     if (error.name === "NoAudioTrackError") return "NO AUDIO";
